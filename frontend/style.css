@@ -1,0 +1,264 @@
+:root {
+    --primary-blue: #245CE4;
+    --dark-navy: #101F38;
+    --bg-main: #F5F7FA;
+    --text-main: #13243C;
+    --text-muted: #64748B;
+    --border-color: #DCE3ED;
+    --green-bg: #E7F5EE;
+    --green-text: #137958;
+    --blue-bg: #EDF3FF;
+    --yellow-bg: #FFF3D9;
+    --yellow-text: #98620A;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    box-sizing: border-box;
+}
+
+/* Dark Mode */
+body.dark-mode {
+    --bg-main: #0B132B;
+    --text-main: #F1F5F9;
+    --text-muted: #94A3B8;
+    --border-color: #1E293B;
+}
+
+body.dark-mode .navbar,
+body.dark-mode .filter-section,
+body.dark-mode .schedule-card,
+body.dark-mode .lab-detail-card,
+body.dark-mode .floors-map-card,
+body.dark-mode .auth-reservation-section,
+body.dark-mode .auth-form-pane,
+body.dark-mode .filter-input-real,
+body.dark-mode .mini-room-box,
+body.dark-mode .floor-summary-footer {
+    background-color: #1C2541 !important;
+    color: #F1F5F9 !important;
+    border-color: #3A506B !important;
+}
+
+body.dark-mode .auth-box-wrapper,
+body.dark-mode .floor-content-box {
+    background-color: #0B132B !important;
+    border-color: #3A506B !important;
+}
+
+body.dark-mode .tab-btn, body.dark-mode .floor-tab {
+    color: #94A3B8;
+}
+
+body.dark-mode .tab-btn.active, body.dark-mode .floor-tab.active {
+    background-color: #245CE4;
+    color: white;
+}
+
+/* Navbar */
+.navbar {
+    height: 88px;
+    background: white;
+    padding: 0 80px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.nav-brand { display: flex; align-items: center; gap: 12px; }
+.logo-box { width: 44px; height: 44px; background: var(--primary-blue); color: white; font-weight: 700; font-size: 16px; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+.brand-titles { display: flex; flex-direction: column; gap: 4px; }
+.brand-title { color: var(--text-main); font-size: 15px; font-weight: 600; }
+.brand-subtitle { color: var(--text-muted); font-size: 10px; font-family: 'IBM Plex Mono', monospace; }
+
+.nav-links { display: flex; gap: 28px; }
+.nav-links a { text-decoration: none; color: var(--text-muted); font-size: 13px; font-weight: 400; }
+.nav-links a.active { color: var(--primary-blue); font-weight: 600; }
+
+.nav-actions { display: flex; align-items: center; gap: 16px; }
+.lang-selector { display: flex; gap: 8px; font-size: 11px; font-weight: 700; }
+.lang-active { color: var(--primary-blue); }
+.lang-inactive { color: var(--text-muted); font-weight: 400; }
+.btn-login { height: 44px; padding: 0 18px; background: white; border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--text-main); cursor: pointer; }
+
+/* Hero */
+.hero-section { padding: 48px 80px 40px 80px; background: var(--dark-navy); display: flex; justify-content: space-between; align-items: center; gap: 80px; }
+.hero-content { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+.hero-badge { display: flex; align-items: center; gap: 8px; color: #B9C9E1; font-size: 11px; font-family: 'IBM Plex Mono', monospace; }
+.hero-badge .line { width: 20px; height: 2px; background: #6F9FFF; }
+.hero-content h1 { color: white; font-size: 52px; font-weight: 600; line-height: 56px; margin: 0; }
+.hero-content p { color: #B9C9E1; font-size: 16px; line-height: 26px; margin: 0; }
+.hero-links { display: flex; gap: 24px; }
+.link-primary { color: white; font-weight: 600; text-decoration: none; font-size: 13px; }
+.link-secondary { color: #B9C9E1; text-decoration: none; font-size: 13px; }
+
+.hero-graphic { width: 450px; height: 280px; background: #17304C; border: 1px solid #284969; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+.graphic-header, .graphic-footer { color: #B9C9E1; font-size: 10px; font-family: 'IBM Plex Mono', monospace; display: flex; justify-content: space-between; }
+.building-map { display: flex; flex-direction: column; gap: 6px; }
+.floor-bar { height: 36px; background: #183352; border: 1px solid #4C719D; }
+.floor-bar.active { background: rgba(36, 92, 228, 0.27); border: 1px solid #6F9FFF; }
+
+/* Filter */
+.filter-section { padding: 28px 80px; background: white; border-bottom: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 20px; }
+.filter-header { display: flex; justify-content: space-between; align-items: center; }
+.filter-header h2 { font-size: 17px; margin: 0; }
+.demo-tag { font-size: 10px; font-family: 'IBM Plex Mono', monospace; color: var(--text-muted); }
+.filter-grid { display: flex; gap: 12px; align-items: flex-end; }
+.filter-group { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.filter-group label { font-size: 12px; font-weight: 500; }
+.filter-input-real { height: 46px; padding: 0 12px; background: white; border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; font-family: 'Inter', sans-serif; color: var(--text-main); width: 100%; box-sizing: border-box; }
+.btn-search { height: 46px; padding: 0 18px; background: var(--primary-blue); color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; }
+.filter-tags { display: flex; gap: 16px; align-items: center; font-size: 12px; }
+.tag-link { color: var(--primary-blue); cursor: pointer; }
+.checkbox-label { color: var(--text-main); display: flex; align-items: center; gap: 6px; }
+
+/* Availability & Floor Map Layout */
+.availability-section { padding: 56px 80px; display: flex; flex-direction: column; gap: 28px; }
+.section-title-wrapper { display: flex; flex-direction: column; gap: 10px; }
+.section-code { font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--primary-blue); }
+.section-title-wrapper h2 { font-size: 30px; margin: 0; }
+.section-title-wrapper p { color: var(--text-muted); font-size: 14px; margin: 0; }
+
+.legend-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+.legend-item { padding: 6px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.legend-item:nth-child(1) { background: var(--green-bg); color: var(--green-text); }
+.legend-item:nth-child(2) { background: var(--blue-bg); color: var(--primary-blue); }
+.legend-item:nth-child(3) { background: var(--yellow-bg); color: var(--yellow-text); }
+.legend-item:nth-child(4) { background: #E8EDF3; color: var(--text-muted); }
+.dot { width: 5px; height: 5px; border-radius: 50%; }
+.dot.green { background: var(--green-text); }
+.dot.blue { background: var(--primary-blue); }
+.dot.yellow { background: var(--yellow-text); }
+.dot.gray { background: var(--text-muted); }
+
+/* Main Grid: Schedule + Floor Map */
+.availability-main-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: flex-start; }
+@media (max-width: 1100px) { .availability-main-grid { grid-template-columns: 1fr; } }
+
+.schedule-card { background: white; padding: 24px; border-radius: 10px; border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 20px; }
+.schedule-header { display: flex; justify-content: space-between; align-items: center; }
+.schedule-header h3 { margin: 0; font-size: 16px; }
+.sub-date { font-size: 10px; font-family: 'IBM Plex Mono', monospace; color: var(--text-muted); }
+.schedule-tabs { background: var(--bg-main); padding: 4px; border-radius: 6px; display: flex; gap: 4px; }
+.tab-btn { padding: 7px 14px; border: none; background: transparent; border-radius: 4px; font-size: 12px; cursor: pointer; }
+.tab-btn.active { background: white; color: var(--primary-blue); }
+
+.hours-row, .room-row { display: flex; gap: 5px; align-items: center; }
+.col-room-title { width: 120px; font-size: 10px; font-family: 'IBM Plex Mono', monospace; color: var(--text-muted); }
+.hour-col { flex: 1; text-align: center; font-size: 10px; font-family: 'IBM Plex Mono', monospace; color: var(--text-muted); }
+.room-info { width: 120px; display: flex; flex-direction: column; gap: 4px; }
+.room-info strong { font-size: 12px; font-family: 'IBM Plex Mono', monospace; }
+.room-info span { font-size: 10px; color: var(--text-muted); }
+.slot { flex: 1; height: 36px; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.slot.green { background: var(--green-bg); color: var(--green-text); }
+.slot.blue { background: var(--blue-bg); color: var(--primary-blue); }
+.slot.yellow { background: var(--yellow-bg); color: var(--yellow-text); }
+.slot.gray { background: #E8EDF3; color: var(--text-muted); }
+.slot.outline { outline: 1.5px solid var(--primary-blue); outline-offset: -1.5px; }
+
+/* Floor Map Card (Right side) */
+.floors-map-card { background: white; border: 1px solid var(--border-color); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.map-card-header { display: flex; justify-content: space-between; align-items: center; }
+.map-card-header h3 { margin: 0; font-size: 16px; }
+.floor-tabs { display: flex; gap: 4px; background: var(--bg-main); padding: 4px; border-radius: 6px; }
+.floor-tab { flex: 1; padding: 6px 8px; font-size: 11px; font-weight: 600; border: none; background: transparent; cursor: pointer; border-radius: 4px; color: var(--text-muted); text-align: center; }
+.floor-tab.active { background: var(--primary-blue); color: white; }
+.floor-content-box { display: flex; flex-direction: column; gap: 12px; background: var(--bg-main); padding: 14px; border-radius: 8px; }
+.floor-subhead { display: flex; justify-content: space-between; font-size: 10px; font-family: 'IBM Plex Mono', monospace; color: var(--text-muted); }
+.floor-rooms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mini-room-box { padding: 12px; border-radius: 6px; border: 1px solid var(--border-color); background: white; display: flex; flex-direction: column; gap: 4px; }
+.mini-room-box strong { font-size: 13px; font-family: 'IBM Plex Mono', monospace; }
+.mini-room-box span { font-size: 10px; color: var(--text-muted); }
+.mini-room-box.green { border-left: 4px solid var(--green-text); }
+.mini-room-box.blue { border-left: 4px solid var(--primary-blue); }
+.mini-room-box.blue-dark { border-left: 4px solid var(--primary-blue); background: var(--blue-bg); }
+.mini-room-box.yellow { border-left: 4px solid var(--yellow-text); }
+.floor-summary-footer { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 10px; background: white; padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); }
+.floor-warning-note { font-size: 11px; color: var(--yellow-text); background: var(--yellow-bg); padding: 8px; border-radius: 6px; text-align: center; font-weight: 500; }
+
+/* Labs Cards Section */
+.labs-details-section { padding: 40px 80px; background: var(--bg-main); display: flex; flex-direction: column; gap: 24px; }
+.labs-cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.lab-detail-card { background: white; border: 1px solid var(--border-color); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.lab-card-top { display: flex; justify-content: space-between; align-items: center; }
+.lab-card-top h3 { margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 18px; color: var(--primary-blue); }
+.badge-status { font-size: 10px; font-weight: 600; padding: 4px 8px; border-radius: 4px; background: var(--green-bg); color: var(--green-text); }
+.badge-status.warning { background: var(--yellow-bg); color: var(--yellow-text); }
+.lab-category { font-size: 13px; color: var(--text-muted); }
+.equipment-stats { display: flex; justify-content: space-between; background: var(--bg-main); padding: 12px; border-radius: 6px; text-align: center; }
+.equipment-stats span { display: block; font-weight: 600; font-size: 14px; }
+.equipment-stats small { font-size: 10px; color: var(--text-muted); }
+.btn-card-action { height: 38px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; }
+.btn-card-action.primary { background: var(--primary-blue); color: white; }
+.btn-card-action.secondary { background: white; border: 1px solid var(--border-color); color: var(--text-main); }
+
+/* Auth Section */
+.auth-reservation-section { padding: 50px 80px; background: white; border-top: 1px solid var(--border-color); }
+.auth-box-wrapper { display: flex; gap: 40px; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 12px; padding: 40px; }
+.auth-info-pane { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.auth-info-pane h3 { font-size: 22px; margin: 0; }
+.auth-info-pane p { color: var(--text-muted); font-size: 14px; line-height: 22px; margin: 0; }
+.role-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-main); display: flex; flex-direction: column; gap: 8px; }
+.auth-form-pane { width: 360px; background: white; border: 1px solid var(--border-color); border-radius: 10px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.auth-form-pane h4 { margin: 0; font-size: 16px; }
+.auth-form-pane p { margin: 0; font-size: 11px; color: var(--text-muted); }
+.auth-form-pane #auth-error {
+    padding: 10px 12px;
+    border: 1px solid #f2b8b5;
+    border-radius: 6px;
+    background: #fff1f0;
+    color: #9c241c;
+    font-size: 13px;
+    line-height: 1.4;
+}
+body.dark-mode .auth-form-pane #auth-error {
+    border-color: #8a413c;
+    background: #3b2223;
+    color: #ffcbc6;
+}
+.form-field { display: flex; flex-direction: column; gap: 6px; }
+.form-field label { font-size: 11px; font-weight: 500; }
+.full-width { width: 100%; margin-top: 6px; }
+.login-page .auth-reservation-section {
+    background: var(--bg-main);
+    border-top: 0;
+    min-height: calc(100vh - 76px);
+    padding: clamp(24px, 6vw, 80px);
+}
+
+.login-page .auth-box-wrapper {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+@media (max-width: 760px) {
+    .login-page .auth-box-wrapper {
+        flex-direction: column-reverse;
+        padding: 20px;
+    }
+
+    .login-page .auth-form-pane {
+        width: 100%;
+    }
+}
+
+
+.booking-feedback:empty { display: none; }
+.booking-feedback { margin: 12px 0; font-size: 14px; line-height: 1.5; }
+.booking-feedback[data-state="success"] { color: var(--green-text); }
+.booking-feedback[data-state="error"] { color: #b3261e; }
+body.dark-mode .booking-feedback[data-state="error"] { color: #ffb4ab; }
+.btn-card-action:disabled { opacity: 0.6; cursor: default; }
+
+.room-availability:empty { display: none; }
+.room-availability { margin: 0; font-size: 14px; line-height: 1.5; font-weight: 600; }
+.room-availability[data-state="available"] { color: var(--green-text); }
+.room-availability[data-state="unavailable"],
+.room-availability[data-state="error"] { color: #b3261e; }
+body.dark-mode .room-availability[data-state="unavailable"],
+body.dark-mode .room-availability[data-state="error"] { color: #ffb4ab; }
