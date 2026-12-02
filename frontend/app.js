@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @fileoverview Aplicația frontend pentru rezervarea laboratoarelor din Corp C, USV.
  * Conectează interfața interactivă cu backend-ul FastAPI.
  */
@@ -208,33 +208,10 @@ const translations = {
     }
 };
 
-// Datele statice de rezervă pentru etaje și săli
-const dateEtaje = {
-    1: [
-        { cod: "C101", status: "gray", text: "Restricționat" },
-        { cod: "C102", status: "gray", text: "Restricționat" },
-        { cod: "C103", status: "gray", text: "Restricționat" },
-        { cod: "C104", status: "gray", text: "Restricționat" }
-    ],
-    2: [
-        { cod: "C201", status: "green", text: "Disponibil" },
-        { cod: "C202", status: "blue", text: "Disponibil" },
-        { cod: "C203", status: "blue-dark", text: "Ocupat" },
-        { cod: "C204", status: "yellow", text: "Mentenanță" }
-    ],
-    3: [
-        { cod: "C301", status: "green", text: "Disponibil" },
-        { cod: "C302", status: "green", text: "Disponibil" },
-        { cod: "C303", status: "blue", text: "Ocupat" },
-        { cod: "C304", status: "green", text: "Disponibil" }
-    ],
-    4: [
-        { cod: "C401", status: "gray", text: "Restricționat" },
-        { cod: "C402", status: "gray", text: "Restricționat" },
-        { cod: "C403", status: "gray", text: "Restricționat" },
-        { cod: "C404", status: "gray", text: "Restricționat" }
-    ]
-};
+// Datele reale pe etaje încărcate din backend (cu fallback static)
+let saliPeEtaje = { 0: [], 1: [], 2: [], 3: [], 4: [] };
+let etajSelectat = 2;
+let salaSelectataHarta = null;
 
 let currentLang = "ro";
 
@@ -310,72 +287,179 @@ function inregistreazaEvenimente() {
 }
 
 /**
- * Schimbă limba interfeței între română și engleză.
- * @param {string} lang - Codul limbii ("ro" sau "en").
+ * Populează harta pe etaje din lista de săli returnată de backend.
  */
-function schimbaLimba(lang) {
-    currentLang = lang;
-    const langRO = document.getElementById("lang-ro");
-    const langEN = document.getElementById("lang-en");
-
-    if (langRO && langEN) {
-        if (lang === "ro") {
-            langRO.className = "lang-active";
-            langEN.className = "lang-inactive";
-        } else {
-            langRO.className = "lang-inactive";
-            langEN.className = "lang-active";
+function actualizeazaHartaDinSali(rooms) {
+    const grupate = { 0: [], 1: [], 2: [], 3: [], 4: [] };
+    rooms.forEach(room => {
+        let etaj = parseInt(String(room.floor ?? "").replace(/\D/g, ""), 10);
+        if (Number.isNaN(etaj) || !grupate[etaj]) {
+            const matchNume = String(room.name || "").match(/([0-4])\d{2}/);
+            if (matchNume) etaj = Number(matchNume[1]);
         }
-    }
+        if (!Number.isNaN(etaj) && grupate[etaj]) {
+            grupate[etaj].push(room);
+        }
+    });
+    Object.keys(grupate).forEach(k => {
+        grupate[k].sort((a, b) => a.name.localeCompare(b.name));
+    });
+    saliPeEtaje = grupate;
+    actualizeazaSumarEtaje();
+    schimbaEtaj(etajSelectat);
+}
 
-    document.querySelectorAll("[data-i18n]").forEach(el => {
-        const key = el.getAttribute("data-i18n");
-        if (translations[lang] && translations[lang][key]) {
-            el.innerHTML = translations[lang][key];
+/**
+ * Actualizează contoarele E01-E04 din footer-ul hărții pe etaje.
+ */
+function actualizeazaSumarEtaje() {
+    const footerCols = document.querySelectorAll(".floor-summary-footer > div");
+    if (footerCols.length < 5) return;
+    const rolCurent = (localStorage.getItem("userRole") || "student").toLowerCase();
+
+    [0, 1, 2, 3, 4].forEach((etaj, idx) => {
+        const lista = saliPeEtaje[etaj] || [];
+        const active = lista.filter(r => r.active).length;
+        const restrictionat = (etaj === 1 || etaj === 4) && rolCurent === "student";
+        const strongEl = footerCols[idx].querySelector("strong");
+        if (!strongEl) return;
+
+        if (restrictionat) {
+            strongEl.textContent = currentLang === "ro" ? "Restricționat" : "Restricted";
+        } else if (lista.length === 0) {
+            strongEl.textContent = currentLang === "ro" ? "0 săli" : "0 rooms";
+        } else {
+            strongEl.textContent = currentLang === "ro"
+                ? `${active} / ${lista.length} libere`
+                : `${active} / ${lista.length} free`;
         }
     });
 }
 
 /**
- * Schimbă etajul activ și actualizează afișarea sălilor.
+ * Schimbă etajul activ și afișează schița interactivă a laboratoarelor.
  * @param {number} numarEtaj - Numărul etajului (1-4).
  */
 function schimbaEtaj(numarEtaj) {
+    const infoPanel = document.getElementById('room-inspector');
+    if (infoPanel) infoPanel.innerHTML = '<span style="color:#64748b;font-size:13px;">💡 Apasă pe orice sală de pe hartă pentru a vedea dotările și a o localiza.</span>';
+    etajSelectat = numarEtaj;
     const etajTabs = document.querySelectorAll(".floor-tab");
     etajTabs.forEach((tab, index) => {
-        if (index + 1 === numarEtaj) {
-            tab.classList.add("active");
-        } else {
-            tab.classList.remove("active");
-        }
+        tab.classList.toggle("active", index === numarEtaj);
     });
 
     const floorLabel = document.querySelector(".floor-subhead span");
     if (floorLabel) {
-        floorLabel.innerText = `ETAJ 0${numarEtaj}`;
+        floorLabel.innerText = numarEtaj === 0 ? "PARTER / ETAJ 00" : `ETAJ 0${numarEtaj}`;
     }
 
     const roomsGrid = document.querySelector(".floor-rooms-grid");
-    if (roomsGrid && dateEtaje[numarEtaj]) {
-        roomsGrid.innerHTML = "";
-        
-        dateEtaje[numarEtaj].forEach(sali => {
+    if (!roomsGrid) return;
+
+    const listaSali = saliPeEtaje[numarEtaj] || [];
+    const rolCurent = (localStorage.getItem("userRole") || "student").toLowerCase();
+    const esteRestrictionat = (numarEtaj === 1 || numarEtaj === 4) && rolCurent === "student";
+
+    roomsGrid.innerHTML = "";
+    roomsGrid.className = "floor-rooms-grid floor-blueprint";
+
+    const stanga = document.createElement("div");
+    stanga.className = "floor-wing";
+    const hol = document.createElement("div");
+    hol.className = "floor-corridor";
+    hol.textContent = currentLang === "ro" ? "HOL CENTRAL CORP C" : "CENTRAL HALLWAY";
+    const dreapta = document.createElement("div");
+    dreapta.className = "floor-wing";
+
+    if (listaSali.length === 0) {
+        const gol = document.createElement("div");
+        gol.className = "mini-room-box gray";
+        gol.innerHTML = `<strong>—</strong><span>${currentLang === "ro" ? "Nicio sală înregistrată" : "No rooms registered"}</span>`;
+        stanga.appendChild(gol);
+    } else {
+        listaSali.forEach((room, idx) => {
+            const statusClass = esteRestrictionat ? "gray" : (room.active ? "green" : "yellow");
+            const statusText = esteRestrictionat
+                ? (currentLang === "ro" ? "Restricționat" : "Restricted")
+                : (room.active
+                    ? (currentLang === "ro" ? "Disponibil" : "Available")
+                    : (currentLang === "ro" ? "Mentenanță" : "Maintenance"));
+
             const roomDiv = document.createElement("div");
-            roomDiv.className = `mini-room-box ${sali.status}`;
+            roomDiv.className = `mini-room-box ${statusClass}${salaSelectataHarta?.id === room.id ? " selected" : ""}`;
             roomDiv.innerHTML = `
-                <strong>${sali.cod}</strong>
-                <span>${sali.text}</span>
+                <strong>${room.name}</strong>
+                <span>${statusText}</span>
+                <small class="mini-room-meta">${room.capacity ?? "-"} ${currentLang === "ro" ? "locuri" : "seats"}</small>
             `;
-            roomsGrid.appendChild(roomDiv);
+            roomDiv.addEventListener("click", () => afiseazaDetaliiSalaHarta(room, esteRestrictionat));
+
+            if (idx % 2 === 0) stanga.appendChild(roomDiv);
+            else dreapta.appendChild(roomDiv);
         });
     }
 
-    const rolCurent = localStorage.getItem("userRole") || "student";
-    if ((numarEtaj === 1 || numarEtaj === 4) && rolCurent === "student") {
-        alert(currentLang === "ro" 
-            ? "Atenție: Etajele 1 și 4 necesită autorizare specială!" 
-            : "Warning: Floors 1 and 4 require special authorization!");
+    roomsGrid.append(stanga, hol, dreapta);
+
+    const warningNote = document.querySelector(".floor-warning-note");
+    if (warningNote) {
+        warningNote.textContent = esteRestrictionat
+            ? (currentLang === "ro"
+                ? "🔒 Atenție: Etajele 1 și 4 necesită autorizare specială pentru conturile de student."
+                : "🔒 Warning: Floors 1 and 4 require special authorization for student accounts.")
+            : (currentLang === "ro"
+                ? "💡 Apasă pe orice sală de pe hartă pentru a vedea dotările și a o localiza."
+                : "💡 Click any room on the map to inspect equipment and locate it.");
     }
+}
+
+/**
+ * Afișează inspectorul cu detalii pentru sala selectată pe hartă.
+ */
+function afiseazaDetaliiSalaHarta(room, esteRestrictionat) {
+    salaSelectataHarta = room;
+    schimbaEtaj(etajSelectat);
+
+    const contentBox = document.querySelector(".floor-content-box");
+    if (!contentBox) return;
+
+    let inspector = contentBox.querySelector(".floor-room-inspector");
+    if (!inspector) {
+        inspector = document.createElement("div");
+        inspector.className = "floor-room-inspector";
+        const footer = contentBox.querySelector(".floor-summary-footer");
+        contentBox.insertBefore(inspector, footer);
+    }
+
+    const dotari = room.equipment?.length
+        ? room.equipment.join(", ")
+        : (currentLang === "ro" ? "Fără dotări specifice" : "No specific equipment");
+
+    inspector.innerHTML = `
+        <div class="floor-inspector-header">
+            <span>📍 ${room.name} — ${etajSelectat === 0 ? "Parter" : "Etaj " + etajSelectat}</span>
+            <span>${room.capacity ?? "-"} ${currentLang === "ro" ? "locuri" : "seats"}</span>
+        </div>
+        <div><strong>${currentLang === "ro" ? "Dotări:" : "Equipment:"}</strong> ${dotari}</div>
+        <button type="button" class="floor-inspector-btn">
+            ${esteRestrictionat
+                ? (currentLang === "ro" ? "Acces restricționat la acest etaj" : "Restricted access on this floor")
+                : (currentLang === "ro" ? "Localizează și rezervă sala ↓" : "Locate and book room ↓")}
+        </button>
+    `;
+
+    const btn = inspector.querySelector(".floor-inspector-btn");
+    btn.disabled = esteRestrictionat;
+    btn.addEventListener("click", () => {
+        const cards = document.querySelectorAll(".lab-detail-card");
+        cards.forEach(c => c.classList.remove("highlighted-room"));
+        const target = Array.from(cards).find(c => c.querySelector("h3")?.textContent?.trim() === room.name);
+        if (target) {
+            target.classList.add("highlighted-room");
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+    });
 }
 
 /**
@@ -511,6 +595,7 @@ async function incarcaSaliDinBackend() {
         }
         if (!response.ok) throw new Error(data.message || "Nu se pot încărca sălile.");
         afiseazaSali(data);
+        actualizeazaHartaDinSali(data);
     } catch (error) {
         const grid = document.querySelector(".labs-cards-grid");
         grid.textContent = currentLang === "ro"
@@ -726,3 +811,11 @@ async function rezervaLaborator(room, button, feedback) {
         actualizeazaButoaneRezervare();
     }
 }
+
+
+
+
+
+
+
+

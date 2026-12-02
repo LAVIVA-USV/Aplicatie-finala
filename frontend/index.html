@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ro">
 <head>
     <meta charset="UTF-8">
@@ -207,6 +207,7 @@
                     </div>
 
                     <div class="floor-tabs">
+                        <button class="floor-tab" onclick="schimbaEtaj(0)">Parter</button>
                         <button class="floor-tab" onclick="schimbaEtaj(1)">Etaj 1 🔒</button>
                         <button class="floor-tab active" onclick="schimbaEtaj(2)">Etaj 2</button>
                         <button class="floor-tab" onclick="schimbaEtaj(3)">Etaj 3</button>
@@ -239,9 +240,10 @@
                         </div>
 
                         <div class="floor-summary-footer">
+                            <div><small>P / E00</small><br><strong>0 săli</strong></div>
                             <div><small>E01</small><br><strong data-i18n="legend_gray">Restricționat</strong></div>
-                            <div><small>E02</small><br><strong>2 / 4 libere</strong></div>
-                            <div><small>E03</small><br><strong>3 / 4 libere</strong></div>
+                            <div><small>E02</small><br><strong>0 săli</strong></div>
+                            <div><small>E03</small><br><strong>0 săli</strong></div>
                             <div><small>E04</small><br><strong data-i18n="legend_gray">Restricționat</strong></div>
                         </div>
 
@@ -269,3 +271,6 @@
     <script src="app.js"></script>
 </body>
 </html>
+
+
+
