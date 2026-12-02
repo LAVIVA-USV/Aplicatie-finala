@@ -1,4 +1,4 @@
-:root {
+﻿:root {
     --primary-blue: #245CE4;
     --dark-navy: #101F38;
     --bg-main: #F5F7FA;
@@ -178,7 +178,7 @@ body.dark-mode .tab-btn.active, body.dark-mode .floor-tab.active {
 .mini-room-box.blue { border-left: 4px solid var(--primary-blue); }
 .mini-room-box.blue-dark { border-left: 4px solid var(--primary-blue); background: var(--blue-bg); }
 .mini-room-box.yellow { border-left: 4px solid var(--yellow-text); }
-.floor-summary-footer { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 10px; background: white; padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); }
+.floor-summary-footer { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; font-size: 10px; background: white; padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); }
 .floor-warning-note { font-size: 11px; color: var(--yellow-text); background: var(--yellow-bg); padding: 8px; border-radius: 6px; text-align: center; font-weight: 500; }
 
 /* Labs Cards Section */
@@ -262,3 +262,94 @@ body.dark-mode .booking-feedback[data-state="error"] { color: #ffb4ab; }
 .room-availability[data-state="error"] { color: #b3261e; }
 body.dark-mode .room-availability[data-state="unavailable"],
 body.dark-mode .room-availability[data-state="error"] { color: #ffb4ab; }
+
+/* Harta interactiva pe etaje (LAVIVA-63) */
+.floor-blueprint {
+    display: grid;
+    grid-template-columns: 1fr 26px 1fr;
+    gap: 8px;
+    align-items: stretch;
+}
+.floor-wing {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.floor-corridor {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-align: center;
+    font-size: 9px;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.14em;
+    color: var(--text-muted);
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px dashed var(--border-color);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 0;
+}
+.mini-room-box {
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.mini-room-box:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+}
+.mini-room-box.selected {
+    outline: 2px solid var(--primary-blue);
+    background: var(--blue-bg);
+}
+.mini-room-box.gray {
+    border-left: 4px solid #94A3B8;
+    opacity: 0.85;
+}
+.mini-room-meta {
+    font-size: 10px;
+    color: var(--text-muted);
+}
+.floor-room-inspector {
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+}
+body.dark-mode .floor-room-inspector {
+    background-color: #1C2541 !important;
+    color: #F1F5F9 !important;
+    border-color: #3A506B !important;
+}
+.floor-inspector-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+}
+.floor-inspector-btn {
+    margin-top: 4px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 6px;
+    background: var(--primary-blue);
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    align-self: flex-start;
+}
+.floor-inspector-btn:hover {
+    opacity: 0.92;
+}
+.lab-detail-card.highlighted-room {
+    outline: 2px solid var(--primary-blue);
+    box-shadow: 0 0 0 4px rgba(36, 92, 228, 0.15);
+}
+
+
