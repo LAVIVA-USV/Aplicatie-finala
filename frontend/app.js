@@ -847,6 +847,7 @@ window.navigheazaLaEtaj = navigheazaLaEtaj;
 
 // Calendar dinamic pe etaje, data si interval orar selectat (LAVIVA-7)
 let calendarRequestToken = 0;
+let calendarViewMode = 'day';
 
 function formateazaDataCalendar(isoDate) {
     if (!isoDate) return currentLang === 'ro' ? 'Selectează o dată' : 'Select a date';
@@ -874,6 +875,8 @@ function intervalSelectatOre() {
 }
 
 async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
+    if (typeof initSwitchZiSaptamana === 'function') initSwitchZiSaptamana();
+    if (calendarViewMode === 'week' && typeof randeazaSaptamanaCalendar === 'function') { return randeazaSaptamanaCalendar(numarEtaj); }
     const scheduleCard = document.querySelector('.schedule-card');
     const hoursRow = scheduleCard?.querySelector('.hours-row');
     if (!scheduleCard || !hoursRow) return;
@@ -887,7 +890,7 @@ async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
     const subDateEl = scheduleCard.querySelector('.sub-date');
     if (subDateEl) {
         const etajLabel = numarEtaj === 0 ? 'PARTER' : `ETAJ ${numarEtaj}`;
-        subDateEl.textContent = `${selectedDate.slice(0, 4)} / ${etajLabel}`;
+        subDateEl.textContent = `CORP C · ${etajLabel}`;
     }
 
     const allFloorRooms = (typeof saliPeEtaje !== 'undefined' && Array.isArray(saliPeEtaje[numarEtaj]))
@@ -922,6 +925,7 @@ async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
     const role = localStorage.getItem('userRole') || 'student';
     const esteRestrictionat = (numarEtaj === 1 || numarEtaj === 4) && role === 'student';
     const ore = [8, 9, 10, 11, 12, 13, 14, 15];
+    hoursRow.innerHTML = '<div class="col-room-title"></div>' + ore.map(o => '<div class="hour-col">' + String(o).padStart(2, '0') + '</div>').join('');
     const selRange = intervalSelectatOre();
     const token = ++calendarRequestToken;
 
@@ -983,3 +987,156 @@ async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
     hoursRow.insertAdjacentHTML('afterend', rowsHtml);
 }
 window.actualizeazaCalendarEtaj = actualizeazaCalendarEtaj;
+
+// Modul Saptamana (separat, fara sa afecteze modul Zi)
+function initSwitchZiSaptamana() {
+    const tabs = document.querySelectorAll('.schedule-tabs .tab-btn');
+    if (tabs.length < 2 || tabs[0].dataset.bound === '1') return;
+    tabs[0].dataset.bound = '1';
+    tabs[1].dataset.bound = '1';
+
+    tabs[0].addEventListener('click', () => {
+        calendarViewMode = 'day';
+        tabs[0].classList.add('active');
+        tabs[1].classList.remove('active');
+        actualizeazaCalendarEtaj(etajSelectat);
+    });
+
+    tabs[1].addEventListener('click', () => {
+        calendarViewMode = 'week';
+        tabs[1].classList.add('active');
+        tabs[0].classList.remove('active');
+        actualizeazaCalendarEtaj(etajSelectat);
+    });
+}
+
+function getZileSaptamana(isoDate) {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const base = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+    const dayOfWeek = base.getUTCDay();
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(base);
+    monday.setUTCDate(base.getUTCDate() + diffToMonday);
+
+    const zileRo = ['Lun', 'Mar', 'Mie', 'Joi', 'Vin'];
+    const zileEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    const result = [];
+    for (let i = 0; i < 5; i++) {
+        const dt = new Date(monday);
+        dt.setUTCDate(monday.getUTCDate() + i);
+        const iso = dt.toISOString().slice(0, 10);
+        const dayNum = String(dt.getUTCDate()).padStart(2, '0');
+        result.push({ iso, label: `${currentLang === 'ro' ? zileRo[i] : zileEn[i]} ${dayNum}`, dt });
+    }
+    return result;
+}
+
+async function randeazaSaptamanaCalendar(numarEtaj = etajSelectat) {
+    const scheduleCard = document.querySelector('.schedule-card');
+    const hoursRow = scheduleCard?.querySelector('.hours-row');
+    if (!scheduleCard || !hoursRow) return;
+
+    const selectedDate = document.getElementById('filter-date')?.value || new Date().toISOString().slice(0, 10);
+    const zile = getZileSaptamana(selectedDate);
+    const locale = currentLang === 'ro' ? 'ro-RO' : 'en-US';
+
+    const titleEl = document.getElementById('Afisare-data-selectata');
+    if (titleEl) {
+        const startTxt = zile[0].dt.toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+        const endTxt = zile[4].dt.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+        titleEl.textContent = `${startTxt} – ${endTxt}`;
+    }
+
+    const subDateEl = scheduleCard.querySelector('.sub-date');
+    if (subDateEl) {
+        const etajLabel = numarEtaj === 0 ? 'PARTER' : `ETAJ ${numarEtaj}`;
+        subDateEl.textContent = `CORP C · ${etajLabel}`;
+    }
+
+    hoursRow.innerHTML = '<div class="col-room-title"></div>' +
+        zile.map(z => `<div class="hour-col">${z.label}</div>`).join('');
+
+    const allFloorRooms = (typeof saliPeEtaje !== 'undefined' && Array.isArray(saliPeEtaje[numarEtaj]))
+        ? saliPeEtaje[numarEtaj]
+        : [];
+    const minSeats = parseInt(document.getElementById('filter-seats')?.value || '0', 10) || 0;
+    const rooms = minSeats > 0
+        ? allFloorRooms.filter(r => (Number(r.capacity) || 0) >= minSeats)
+        : allFloorRooms;
+
+    scheduleCard.querySelectorAll('.room-row, .schedule-empty-msg').forEach(el => el.remove());
+
+    if (!rooms.length) {
+        const etajNume = numarEtaj === 0 ? 'Parter' : `Etajul ${numarEtaj}`;
+        hoursRow.insertAdjacentHTML(
+            'afterend',
+            `<div class="schedule-empty-msg" style="padding:18px 12px;color:#64748b;font-size:13px;text-align:center;">${
+                currentLang === 'ro' ? `Nicio sală disponibilă pentru filtrul selectat la ${etajNume}.` : `No matching rooms on ${etajNume}.`
+            }</div>`
+        );
+        return;
+    }
+
+    const role = localStorage.getItem('userRole') || 'student';
+    const esteRestrictionat = (numarEtaj === 1 || numarEtaj === 4) && role === 'student';
+    const selRange = intervalSelectatOre();
+    const token = ++calendarRequestToken;
+
+    const weekMap = {};
+    if (!esteRestrictionat) {
+        await Promise.all(rooms.map(async (room) => {
+            weekMap[room.id] = {};
+            await Promise.all(zile.map(async (zi) => {
+                try {
+                    const res = await fetch(
+                        `${API_URL}/rooms/${encodeURIComponent(room.id)}/availability?date=${encodeURIComponent(zi.iso)}`,
+                        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+                    );
+                    weekMap[room.id][zi.iso] = res.ok ? await res.json() : null;
+                } catch {
+                    weekMap[room.id][zi.iso] = null;
+                }
+            }));
+        }));
+    }
+
+    if (token !== calendarRequestToken) return;
+
+    const rowsHtml = rooms.map(room => {
+        const subLabel = room.department || room.type || `${room.capacity} locuri`;
+        const slotsHtml = zile.map(zi => {
+            const outlineCls = zi.iso === selectedDate ? ' outline' : '';
+            if (esteRestrictionat) {
+                return `<div class="slot gray${outlineCls}" title="Acces restricționat">×</div>`;
+            }
+            const intervals = weekMap[room.id]?.[zi.iso];
+            let hasFree = true;
+            if (Array.isArray(intervals)) {
+                if (selRange && typeof dataOraBucuresti === 'function' && typeof esteDisponibila === 'function') {
+                    const sStr = `${String(selRange.start).padStart(2, '0')}:00`;
+                    const eStr = `${String(selRange.end).padStart(2, '0')}:00`;
+                    hasFree = esteDisponibila(intervals, {
+                        startTime: dataOraBucuresti(zi.iso, sStr),
+                        endTime: dataOraBucuresti(zi.iso, eStr)
+                    });
+                } else {
+                    hasFree = intervals.length > 0;
+                }
+            }
+            return hasFree
+                ? `<div class="slot green${outlineCls}" title="${zi.label} - Disponibil">·</div>`
+                : `<div class="slot blue${outlineCls}" title="${zi.label} - Ocupat">—</div>`;
+        }).join('');
+
+        return `
+            <div class="room-row">
+                <div class="room-info"><strong>${room.id}</strong><span>${subLabel}</span></div>
+                ${slotsHtml}
+            </div>
+        `;
+    }).join('');
+
+    hoursRow.insertAdjacentHTML('afterend', rowsHtml);
+}
+
+document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSaptamana === 'function') initSwitchZiSaptamana(); });
