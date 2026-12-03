@@ -1313,3 +1313,30 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         obs.observe(scheduleCard, { childList: true });
     });
 })();
+// Resetare selectie sala cand utilizatorul schimba etajul (LAVIVA-7)
+(function () {
+    if (typeof schimbaEtaj === 'function') {
+        const origSchimbaEtaj = schimbaEtaj;
+        schimbaEtaj = function (numarEtaj, ...rest) {
+            if (typeof salaSelectataHarta !== 'undefined' && salaSelectataHarta) {
+                const saliEtajNou = (typeof saliPeEtaje !== 'undefined' && Array.isArray(saliPeEtaje[numarEtaj]))
+                    ? saliPeEtaje[numarEtaj]
+                    : [];
+                const existaPeEtaj = saliEtajNou.some(r => r.id === salaSelectataHarta.id);
+                if (!existaPeEtaj) {
+                    salaSelectataHarta = null;
+                    const inspector = document.getElementById('room-inspector');
+                    if (inspector) {
+                        inspector.innerHTML = `<div class="hint-banner" style="background:#FEF3C7;color:#92400E;padding:12px 14px;border-radius:8px;font-size:12px;margin-top:12px;">💡 ${
+                            currentLang === 'ro'
+                                ? 'Apasă pe orice sală de pe hartă pentru a vedea dotările și a o localiza.'
+                                : 'Click any room on the map to view its equipment and locate it.'
+                        }</div>`;
+                    }
+                }
+            }
+            return origSchimbaEtaj.apply(this, [numarEtaj, ...rest]);
+        };
+        window.schimbaEtaj = schimbaEtaj;
+    }
+})();
