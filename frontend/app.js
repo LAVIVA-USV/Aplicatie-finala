@@ -63,7 +63,7 @@ const translations = {
         legend_green: "Disponibil",
         legend_blue: "Ocupat",
         legend_yellow: "Mentenanță",
-        legend_gray: "Acces restricționat",
+        legend_gray: "Indisponibil",
         sched_title: "Rezultate pentru data selectată",
         sched_sub: "2026 / REZULTATE FILTRATE",
         tab_day: "Zi",
@@ -162,7 +162,7 @@ const translations = {
         legend_green: "Available",
         legend_blue: "Occupied",
         legend_yellow: "Maintenance",
-        legend_gray: "Restricted access",
+        legend_gray: "Unavailable",
         sched_title: "Results for selected date",
         sched_sub: "2026 / FILTERED RESULTS",
         tab_day: "Day",
@@ -446,7 +446,7 @@ function afiseazaDetaliiSalaHarta(room, esteRestrictionat) {
         <div><strong>${currentLang === "ro" ? "Dotări:" : "Equipment:"}</strong> ${dotari}</div>
         <button type="button" class="floor-inspector-btn">
             ${esteRestrictionat
-                ? (currentLang === "ro" ? "Acces restricționat la acest etaj" : "Restricted access on this floor")
+                ? (currentLang === "ro" ? "Indisponibil la acest etaj" : "Unavailable on this floor")
                 : (currentLang === "ro" ? "Localizează și rezervă sala ↓" : "Locate and book room ↓")}
         </button>
     `;
@@ -958,7 +958,7 @@ async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
             const outlineCls = isOutlined ? ' outline' : '';
 
             if (esteRestrictionat) {
-                return `<div class="slot gray${outlineCls}" title="Acces restricționat">×</div>`;
+                return `<div class="slot gray${outlineCls}" title="Indisponibil">×</div>`;
             }
 
             let isFree = true;
@@ -1107,7 +1107,7 @@ async function randeazaSaptamanaCalendar(numarEtaj = etajSelectat) {
         const slotsHtml = zile.map(zi => {
             const outlineCls = zi.iso === selectedDate ? ' outline' : '';
             if (esteRestrictionat) {
-                return `<div class="slot gray${outlineCls}" title="Acces restricționat">×</div>`;
+                return `<div class="slot gray${outlineCls}" title="Indisponibil">×</div>`;
             }
             const intervals = weekMap[room.id]?.[zi.iso];
             let hasFree = true;
@@ -1140,3 +1140,68 @@ async function randeazaSaptamanaCalendar(numarEtaj = etajSelectat) {
 }
 
 document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSaptamana === 'function') initSwitchZiSaptamana(); });
+
+// Marcare sloturi gri (Indisponibil) pentru datele/orele din trecut, fara a modifica functiile v1.2
+(function () {
+    function aziISO() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function marcheazaTrecutInCalendar() {
+        const scheduleCard = document.querySelector('.schedule-card');
+        if (!scheduleCard) return;
+
+        const selectedDate = document.getElementById('filter-date')?.value || aziISO();
+        const azi = aziISO();
+        const oraCurenta = new Date().getHours();
+        const isWeek = typeof calendarViewMode !== 'undefined' && calendarViewMode === 'week';
+
+        if (isWeek && typeof getZileSaptamana === 'function') {
+            const zile = getZileSaptamana(selectedDate);
+            scheduleCard.querySelectorAll('.room-row').forEach(row => {
+                const slots = row.querySelectorAll('.slot');
+                zile.forEach((zi, idx) => {
+                    if (zi.iso < azi && slots[idx]) {
+                        slots[idx].classList.remove('green', 'blue', 'yellow');
+                        slots[idx].classList.add('gray');
+                        slots[idx].textContent = '×';
+                        slots[idx].title = currentLang === 'ro' ? 'Indisponibil' : 'Unavailable';
+                    }
+                });
+            });
+            return;
+        }
+
+        const ore = [8, 9, 10, 11, 12, 13, 14, 15];
+        scheduleCard.querySelectorAll('.room-row').forEach(row => {
+            const slots = row.querySelectorAll('.slot');
+            ore.forEach((ora, idx) => {
+                const eTrecut = selectedDate < azi || (selectedDate === azi && ora <= oraCurenta);
+                if (eTrecut && slots[idx]) {
+                    slots[idx].classList.remove('green', 'blue', 'yellow');
+                    slots[idx].classList.add('gray');
+                    slots[idx].textContent = '×';
+                    slots[idx].title = currentLang === 'ro' ? 'Indisponibil' : 'Unavailable';
+                }
+            });
+        });
+    }
+
+    if (typeof actualizeazaCalendarEtaj === 'function') {
+        const origDay = actualizeazaCalendarEtaj;
+        actualizeazaCalendarEtaj = async function (...args) {
+            await origDay.apply(this, args);
+            marcheazaTrecutInCalendar();
+        };
+        window.actualizeazaCalendarEtaj = actualizeazaCalendarEtaj;
+    }
+
+    if (typeof randeazaSaptamanaCalendar === 'function') {
+        const origWeek = randeazaSaptamanaCalendar;
+        randeazaSaptamanaCalendar = async function (...args) {
+            await origWeek.apply(this, args);
+            marcheazaTrecutInCalendar();
+        };
+    }
+})();
