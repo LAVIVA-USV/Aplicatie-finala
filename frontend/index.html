@@ -58,16 +58,33 @@
         <div class="hero-graphic">
             <div class="graphic-header">
                 <span data-i18n="map_header">C / RESURSE ACADEMICE</span>
-                <span data-i18n="map_title">SCHEMĂ ORIENTATIVĂ</span>
+                <span data-i18n="map_title">NAVIGARE RAPIDĂ</span>
             </div>
             <div class="building-map">
-                <div class="floor-bar"></div>
-                <div class="floor-bar active"></div>
-                <div class="floor-bar"></div>
-                <div class="floor-bar"></div>
+                <button type="button" class="floor-bar" data-floor="4" onclick="navigheazaLaEtaj(4)">
+                    <span>Etaj 4 🔒 · 7 săli</span>
+                    <span>15–20 locuri ↓</span>
+                </button>
+                <button type="button" class="floor-bar" data-floor="3" onclick="navigheazaLaEtaj(3)">
+                    <span>Etaj 3 · 7 săli</span>
+                    <span>22–30 locuri ↓</span>
+                </button>
+                <button type="button" class="floor-bar active" data-floor="2" onclick="navigheazaLaEtaj(2)">
+                    <span>Etaj 2 · 7 săli</span>
+                    <span>28–33 locuri ↓</span>
+                </button>
+                <button type="button" class="floor-bar" data-floor="1" onclick="navigheazaLaEtaj(1)">
+                    <span>Etaj 1 🔒 · 7 săli</span>
+                    <span>15–23 locuri ↓</span>
+                </button>
+                <button type="button" class="floor-bar" data-floor="0" onclick="navigheazaLaEtaj(0)">
+                    <span>Parter · 5 săli</span>
+                    <span>12–18 locuri ↓</span>
+                </button>
             </div>
             <div class="graphic-footer">
-                <span data-i18n="map_footer">ETAJE 1–4 / CORP C</span>
+                <span data-i18n="map_footer">PARTER &amp; ETAJE 1–4 / CORP C</span>
+                <span>33 SĂLI</span>
             </div>
         </div>
     </section>
@@ -200,7 +217,7 @@
                 </div>
 
                 <!-- DREAPTA: HARTA INTERACTIVĂ PE ETAJE -->
-                <div class="floors-map-card">
+                <div id="floors-map-card" class="floors-map-card">
                     <div class="map-card-header">
                         <h3>Explorează Corp C</h3>
                         <span class="floor-icon">🏢</span>
