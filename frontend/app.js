@@ -819,3 +819,24 @@ async function rezervaLaborator(room, button, feedback) {
 
 
 
+
+// Navigare din cardul Hero catre harta interactiva pe etaje (LAVIVA-65)
+function navigheazaLaEtaj(etaj) {
+    document.querySelectorAll('.building-map .floor-bar').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.floor) === Number(etaj));
+    });
+    const rezultate = document.getElementById('rezultate-container');
+    if (rezultate && rezultate.style.display === 'none') {
+        rezultate.style.display = 'block';
+        const btnCauta = document.querySelector('.btn-search');
+        if (btnCauta) btnCauta.click();
+    }
+    if (typeof schimbaEtaj === 'function') {
+        setTimeout(() => schimbaEtaj(etaj), 50);
+    }
+    const mapCard = document.getElementById('floors-map-card');
+    if (mapCard) {
+        mapCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+}
+window.navigheazaLaEtaj = navigheazaLaEtaj;
