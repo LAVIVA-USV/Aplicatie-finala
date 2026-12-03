@@ -1205,3 +1205,111 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         };
     }
 })();
+// Sincronizare bidirectionala Calendar <-> Harta (LAVIVA-7)
+(function () {
+    function evidentiazaSalaInCalendar() {
+        const scheduleCard = document.querySelector('.schedule-card');
+        if (!scheduleCard) return;
+
+        const selectedId = (typeof salaSelectataHarta !== 'undefined' && salaSelectataHarta)
+            ? salaSelectataHarta.id
+            : null;
+
+        scheduleCard.querySelectorAll('.room-row').forEach(row => {
+            const roomId = row.querySelector('.room-info strong')?.textContent?.trim();
+            const isSelected = Boolean(selectedId) && roomId === selectedId;
+            row.style.backgroundColor = isSelected ? 'rgba(36, 92, 228, 0.06)' : '';
+            row.style.outline = isSelected ? '1.5px solid #245CE4' : '';
+            row.style.outlineOffset = isSelected ? '2px' : '';
+            row.style.borderRadius = isSelected ? '6px' : '';
+            row.style.transition = 'background-color 0.15s ease, outline 0.15s ease';
+        });
+    }
+
+    function selecteazaSalaDinCalendar(roomId, clickedSlotIdx) {
+        const floorRooms = (typeof saliPeEtaje !== 'undefined' && Array.isArray(saliPeEtaje[etajSelectat]))
+            ? saliPeEtaje[etajSelectat]
+            : [];
+        const room = floorRooms.find(r => r.id === roomId);
+        if (!room) return;
+
+        const role = localStorage.getItem('userRole') || 'student';
+        const esteRestrictionat = (etajSelectat === 1 || etajSelectat === 4) && role === 'student';
+
+        // Daca s-a dat click pe un slot verde in modul Zi, preselectam si intervalul orar in filtru
+        const isWeek = typeof calendarViewMode !== 'undefined' && calendarViewMode === 'week';
+        if (!isWeek && typeof clickedSlotIdx === 'number' && clickedSlotIdx >= 0) {
+            const ore = [8, 9, 10, 11, 12, 13, 14, 15];
+            const oraStart = ore[clickedSlotIdx];
+            const timeSelect = document.getElementById('filter-time');
+            if (oraStart !== undefined && timeSelect) {
+                const startPrefix = `${String(oraStart).padStart(2, '0')}:00-`;
+                const matchedOpt = Array.from(timeSelect.options).find(opt => opt.value.startsWith(startPrefix));
+                if (matchedOpt && timeSelect.value !== matchedOpt.value) {
+                    timeSelect.value = matchedOpt.value;
+                    timeSelect.dispatchEvent(new Event('change'));
+                }
+            }
+        }
+
+        if (typeof afiseazaDetaliiSalaHarta === 'function') {
+            afiseazaDetaliiSalaHarta(room, esteRestrictionat);
+        }
+        evidentiazaSalaInCalendar();
+    }
+
+    document.addEventListener('click', (e) => {
+        const roomRow = e.target.closest('.schedule-card .room-row');
+        if (!roomRow) return;
+
+        const roomId = roomRow.querySelector('.room-info strong')?.textContent?.trim();
+        if (!roomId) return;
+
+        const slotEl = e.target.closest('.slot');
+        if (slotEl) {
+            if (!slotEl.classList.contains('green')) return;
+            const slots = Array.from(roomRow.querySelectorAll('.slot'));
+            const slotIdx = slots.indexOf(slotEl);
+            selecteazaSalaDinCalendar(roomId, slotIdx);
+            return;
+        }
+
+        if (e.target.closest('.room-info')) {
+            selecteazaSalaDinCalendar(roomId, -1);
+        }
+    });
+
+    if (typeof afiseazaDetaliiSalaHarta === 'function') {
+        const origDetails = afiseazaDetaliiSalaHarta;
+        afiseazaDetaliiSalaHarta = function (...args) {
+            const res = origDetails.apply(this, args);
+            evidentiazaSalaInCalendar();
+            return res;
+        };
+        window.afiseazaDetaliiSalaHarta = afiseazaDetaliiSalaHarta;
+    }
+
+    if (typeof actualizeazaCalendarEtaj === 'function') {
+        const origDay = actualizeazaCalendarEtaj;
+        actualizeazaCalendarEtaj = async function (...args) {
+            await origDay.apply(this, args);
+            evidentiazaSalaInCalendar();
+        };
+        window.actualizeazaCalendarEtaj = actualizeazaCalendarEtaj;
+    }
+
+    if (typeof randeazaSaptamanaCalendar === 'function') {
+        const origWeek = randeazaSaptamanaCalendar;
+        randeazaSaptamanaCalendar = async function (...args) {
+            await origWeek.apply(this, args);
+            evidentiazaSalaInCalendar();
+        };
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const scheduleCard = document.querySelector('.schedule-card');
+        if (!scheduleCard) return;
+        const obs = new MutationObserver(() => evidentiazaSalaInCalendar());
+        obs.observe(scheduleCard, { childList: true });
+    });
+})();
