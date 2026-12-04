@@ -354,3 +354,58 @@ body.dark-mode .floor-room-inspector {
 }
 
 
+
+/* Dark Mode - Contrast & Elemente dinamice (LAVIVA-8) */
+body.dark-mode .btn-logout,
+body.dark-mode .navbar button:last-child,
+body.dark-mode #logout-btn {
+    background-color: #1E293B !important;
+    color: #F8FAFC !important;
+    border: 1px solid #475569 !important;
+}
+
+body.dark-mode .btn-logout:hover,
+body.dark-mode #logout-btn:hover {
+    background-color: #334155 !important;
+}
+
+body.dark-mode .hint-banner {
+    background-color: rgba(245, 158, 11, 0.15) !important;
+    color: #FCD34D !important;
+    border: 1px solid rgba(245, 158, 11, 0.35) !important;
+}
+
+body.dark-mode .slot.green {
+    background-color: rgba(16, 185, 129, 0.18) !important;
+    color: #6EE7B7 !important;
+}
+
+body.dark-mode .slot.blue {
+    background-color: rgba(59, 130, 246, 0.22) !important;
+    color: #93C5FD !important;
+}
+
+body.dark-mode .slot.gray {
+    background-color: rgba(148, 163, 184, 0.16) !important;
+    color: #CBD5E1 !important;
+}
+
+body.dark-mode .slot.yellow {
+    background-color: rgba(245, 158, 11, 0.20) !important;
+    color: #FCD34D !important;
+}
+
+body.dark-mode .legend-pill {
+    background-color: #1E293B !important;
+    color: #E2E8F0 !important;
+    border-color: #334155 !important;
+}
+body.dark-mode .btn-card-action.secondary {
+    background-color: #243B55 !important;
+    color: #F1F5F9 !important;
+    border: 1px solid #475569 !important;
+}
+
+body.dark-mode .btn-card-action.secondary:hover {
+    background-color: #334E68 !important;
+}
