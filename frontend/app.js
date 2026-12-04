@@ -924,7 +924,10 @@ async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
     }
 
     const role = localStorage.getItem('userRole') || 'student';
-    const esteRestrictionat = (numarEtaj === 1 || numarEtaj === 4) && role === 'student';
+    const [ySel, mSel, dSel] = selectedDate.split('-').map(Number);
+    const ziSaptSel = new Date(Date.UTC(ySel, mSel - 1, dSel, 12, 0, 0)).getUTCDay();
+    const blocatWeekend = ziSaptSel === 0 || (ziSaptSel === 6 && role.toLowerCase() === 'student');
+    const esteRestrictionat = ((numarEtaj === 1 || numarEtaj === 4) && role.toLowerCase() === 'student') || blocatWeekend;
     const ore = [8, 9, 10, 11, 12, 13, 14, 15];
     hoursRow.innerHTML = '<div class="col-room-title"></div>' + ore.map(o => '<div class="hour-col">' + String(o).padStart(2, '0') + '</div>').join('');
     const selRange = intervalSelectatOre();
@@ -1019,10 +1022,10 @@ function getZileSaptamana(isoDate) {
     const monday = new Date(base);
     monday.setUTCDate(base.getUTCDate() + diffToMonday);
 
-    const zileRo = ['Lun', 'Mar', 'Mie', 'Joi', 'Vin'];
-    const zileEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    const zileRo = ['Lun', 'Mar', 'Mie', 'Joi', 'Vin', 'Sâm'];
+    const zileEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const result = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
         const dt = new Date(monday);
         dt.setUTCDate(monday.getUTCDate() + i);
         const iso = dt.toISOString().slice(0, 10);
@@ -1044,7 +1047,7 @@ async function randeazaSaptamanaCalendar(numarEtaj = etajSelectat) {
     const titleEl = document.getElementById('Afisare-data-selectata');
     if (titleEl) {
         const startTxt = zile[0].dt.toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-        const endTxt = zile[4].dt.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+        const endTxt = zile[5].dt.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
         titleEl.textContent = `${startTxt} – ${endTxt}`;
     }
 
@@ -1107,7 +1110,14 @@ async function randeazaSaptamanaCalendar(numarEtaj = etajSelectat) {
         const subLabel = room.department || room.type || `${room.capacity} locuri`;
         const slotsHtml = zile.map(zi => {
             const outlineCls = zi.iso === selectedDate ? ' outline' : '';
-            if (esteRestrictionat) {
+            const blocatSambataStudent = zi.dt.getUTCDay() === 6 && role.toLowerCase() === 'student';
+            if (esteRestrictionat || blocatSambataStudent) {
+                const motiv = blocatSambataStudent
+                    ? (currentLang === 'ro' ? 'Sâmbăta: doar cercetare' : 'Saturday: research only')
+                    : 'Indisponibil';
+                return `<div class="slot gray${outlineCls}" title="${motiv}">×</div>`;
+            }
+            if (false) {
                 return `<div class="slot gray${outlineCls}" title="Indisponibil">×</div>`;
             }
             const intervals = weekMap[room.id]?.[zi.iso];
