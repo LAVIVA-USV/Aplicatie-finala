@@ -213,11 +213,12 @@ let saliPeEtaje = { 0: [], 1: [], 2: [], 3: [], 4: [] };
 let etajSelectat = 2;
 let salaSelectataHarta = null;
 
-let currentLang = "ro";
+let currentLang = localStorage.getItem("preferredLang") || "ro";
 
 document.addEventListener("DOMContentLoaded", () => {
     console.log("Aplicația a pornit cu succes.");
     inregistreazaEvenimente();
+    if (typeof schimbaLimba === "function") schimbaLimba(currentLang);
     if (document.querySelector(".labs-cards-grid")) incarcaSaliDinBackend();
 });
 
@@ -342,7 +343,100 @@ function actualizeazaSumarEtaje() {
  * Schimbă etajul activ și afișează schița interactivă a laboratoarelor.
  * @param {number} numarEtaj - Numărul etajului (1-4).
  */
+/**
+ * Comută limba interfeței (RO / EN) și actualizează elementele dinamice.
+ */
+function aplicaTraduceriRamase(lang) {
+    document.querySelectorAll(".floor-tab").forEach(tab => {
+        const txt = tab.textContent.trim();
+        if (/^Parter$/i.test(txt) || /^Ground Floor$/i.test(txt)) {
+            tab.textContent = lang === "ro" ? "Parter" : "Ground Floor";
+        } else {
+            const m = txt.match(/^(?:Etaj|Floor)\s*(\d+)(.*)$/i);
+            if (m) tab.textContent = `${lang === "ro" ? "Etaj" : "Floor"} ${m[1]}${m[2]}`;
+        }
+    });
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+        if (!node.nodeValue || !node.nodeValue.trim()) continue;
+        if (node.parentElement && ["SCRIPT", "STYLE", "OPTION"].includes(node.parentElement.tagName)) continue;
+        let t = node.nodeValue;
+        if (lang === "en") {
+            t = t.replace(/Explorează Corp C/g, "Explore Building C")
+                 .replace(/CORP C\s*\/\s*SUCEAVA/g, "BUILDING C / SUCEAVA")
+                 .replace(/CORP C\s*·\s*PARTER/g, "BUILDING C · GROUND FLOOR")
+                 .replace(/CORP C\s*·\s*ETAJ\s*(\d+)/g, "BUILDING C · FLOOR $1")
+                 .replace(/PARTER\s*\/\s*ETAJ\s*00/g, "GROUND FLOOR / FLOOR 00")
+                 .replace(/SCHEMĂ\s*\/\s*FĂRĂ\s*SCARĂ/g, "SCHEMATIC / NOT TO SCALE")
+                 .replace(/ETAJ\s*0(\d+)/g, "FLOOR 0$1")
+                 .replace(/\bParter\b/g, "Ground Floor")
+                 .replace(/\bEtaj\s+(\d+)/g, "Floor $1")
+                 .replace(/\b(\d+)\s+săli\b/g, "$1 rooms")
+                 .replace(/\b(\d+)\s+SĂLI\b/g, "$1 ROOMS")
+                 .replace(/\blocuri\b/g, "seats")
+                 .replace(/\blibere\b/g, "free")
+                 .replace(/Vezi disponibilitatea/g, "Check availability");
+        } else {
+            t = t.replace(/Explore Building C/g, "Explorează Corp C")
+                 .replace(/BUILDING C\s*\/\s*SUCEAVA/g, "CORP C / SUCEAVA")
+                 .replace(/BUILDING C\s*·\s*GROUND FLOOR/g, "CORP C · PARTER")
+                 .replace(/BUILDING C\s*·\s*FLOOR\s*(\d+)/g, "CORP C · ETAJ $1")
+                 .replace(/GROUND FLOOR\s*\/\s*FLOOR\s*00/g, "PARTER / ETAJ 00")
+                 .replace(/SCHEMATIC\s*\/\s*NOT\s*TO\s*SCALE/g, "SCHEMĂ / FĂRĂ SCARĂ")
+                 .replace(/FLOOR\s*0(\d+)/g, "ETAJ 0$1")
+                 .replace(/\bGround Floor\b/g, "Parter")
+                 .replace(/\bFloor\s+(\d+)/g, "Etaj $1")
+                 .replace(/\b(\d+)\s+rooms\b/g, "$1 săli")
+                 .replace(/\b(\d+)\s+ROOMS\b/g, "$1 SĂLI")
+                 .replace(/\bseats\b/g, "locuri")
+                 .replace(/\bfree\b/g, "libere")
+                 .replace(/Check availability/g, "Vezi disponibilitatea");
+        }
+        if (node.nodeValue !== t) node.nodeValue = t;
+    }
+}
+
+async function schimbaLimba(lang) {
+    currentLang = lang;
+    localStorage.setItem("preferredLang", lang);
+    const langRO = document.getElementById("lang-ro");
+    const langEN = document.getElementById("lang-en");
+
+    if (langRO && langEN) {
+        if (lang === "ro") {
+            langRO.className = "lang-active";
+            langEN.className = "lang-inactive";
+        } else {
+            langRO.className = "lang-inactive";
+            langEN.className = "lang-active";
+        }
+    }
+
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (translations[lang] && translations[lang][key]) {
+            el.innerHTML = translations[lang][key];
+        }
+    });
+
+    if (typeof actualizeazaContoareEtaje === "function") actualizeazaContoareEtaje();
+    if (typeof schimbaEtaj === "function") schimbaEtaj(etajSelectat);
+    if (typeof actualizeazaButoaneRezervare === "function") actualizeazaButoaneRezervare();
+    if (typeof actualizeazaCalendarEtaj === "function") await actualizeazaCalendarEtaj(etajSelectat);
+
+    const weekBtn = Array.from(document.querySelectorAll(".tab-btn")).find(
+        b => b.classList.contains("active") && /săpt|week/i.test(b.textContent)
+    );
+    if (weekBtn && typeof randeazaSaptamanaCalendar === "function") {
+        await randeazaSaptamanaCalendar(etajSelectat);
+    }
+
+    aplicaTraduceriRamase(lang);
+}
 function schimbaEtaj(numarEtaj) {
+    setTimeout(() => { if (typeof aplicaTraduceriRamase === 'function') aplicaTraduceriRamase(currentLang); }, 0);
     if (typeof actualizeazaCalendarEtaj === 'function') actualizeazaCalendarEtaj(numarEtaj);
     const infoPanel = document.getElementById('room-inspector');
     if (infoPanel) infoPanel.innerHTML = '<span style="color:#64748b;font-size:13px;">💡 Apasă pe orice sală de pe hartă pentru a vedea dotările și a o localiza.</span>';
@@ -354,7 +448,7 @@ function schimbaEtaj(numarEtaj) {
 
     const floorLabel = document.querySelector(".floor-subhead span");
     if (floorLabel) {
-        floorLabel.innerText = numarEtaj === 0 ? "PARTER / ETAJ 00" : `ETAJ 0${numarEtaj}`;
+        floorLabel.innerText = numarEtaj === 0 ? (currentLang === "ro" ? "PARTER / ETAJ 00" : "GROUND FLOOR / FLOOR 00") : `${currentLang === "ro" ? "ETAJ" : "FLOOR"} 0${numarEtaj}`;
     }
 
     const roomsGrid = document.querySelector(".floor-rooms-grid");
@@ -608,6 +702,7 @@ async function incarcaSaliDinBackend() {
 }
 
 function afiseazaSali(rooms) {
+    setTimeout(() => { if (typeof aplicaTraduceriRamase === 'function') aplicaTraduceriRamase(currentLang); }, 0);
     const grid = document.querySelector('.labs-cards-grid');
     grid.replaceChildren();
     const equipmentFilter = document.getElementById('filter-eq');
@@ -876,6 +971,7 @@ function intervalSelectatOre() {
 }
 
 async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
+    setTimeout(() => { if (typeof aplicaTraduceriRamase === 'function') aplicaTraduceriRamase(currentLang); }, 50);
     if (typeof initSwitchZiSaptamana === 'function') initSwitchZiSaptamana();
     if (calendarViewMode === 'week' && typeof randeazaSaptamanaCalendar === 'function') { return randeazaSaptamanaCalendar(numarEtaj); }
     const scheduleCard = document.querySelector('.schedule-card');
@@ -911,7 +1007,7 @@ async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
             : '';
         const msg = minSeats > 0
             ? (currentLang === 'ro'
-                ? `Nicio sală la ${etajNume} nu are minim ${minSeats} locuri.${sugestie}`
+                ? `Nicio sală la ${etajNume} nu are minim ${minSeats} ${currentLang === "ro" ? "locuri" : "seats"}.${sugestie}`
                 : `No room on ${etajNume} has at least ${minSeats} seats.${sugestie}`)
             : (currentLang === 'ro'
                 ? `Nu există săli înregistrate pentru ${etajNume}.`
@@ -954,7 +1050,7 @@ async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
     
 
     const rowsHtml = rooms.map(room => {
-        const subLabel = room.department || room.type || `${room.capacity} locuri`;
+        const subLabel = room.department || room.type || `${room.capacity} ${currentLang === "ro" ? "locuri" : "seats"}`;
         const intervals = availMap[room.id];
 
         const slotsHtml = ore.map(ora => {
@@ -1107,7 +1203,7 @@ async function randeazaSaptamanaCalendar(numarEtaj = etajSelectat) {
     if (token !== calendarRequestToken) return;
 
     const rowsHtml = rooms.map(room => {
-        const subLabel = room.department || room.type || `${room.capacity} locuri`;
+        const subLabel = room.department || room.type || `${room.capacity} ${currentLang === "ro" ? "locuri" : "seats"}`;
         const slotsHtml = zile.map(zi => {
             const outlineCls = zi.iso === selectedDate ? ' outline' : '';
             const blocatSambataStudent = zi.dt.getUTCDay() === 6 && role.toLowerCase() === 'student';
