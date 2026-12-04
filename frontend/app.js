@@ -244,6 +244,7 @@ function inregistreazaEvenimente() {
             document.body.classList.toggle("dark-mode");
             const isDark = document.body.classList.contains("dark-mode");
             themeBtn.innerText = isDark ? "☀️" : "🌙";
+            localStorage.setItem("theme", isDark ? "dark" : "light");
         });
     }
 
@@ -1338,5 +1339,17 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
             return origSchimbaEtaj.apply(this, [numarEtaj, ...rest]);
         };
         window.schimbaEtaj = schimbaEtaj;
+    }
+})();
+// Persistenta Dark Mode la reincarcarea paginii (LAVIVA-8)
+(function () {
+    const savedTheme = localStorage.getItem("theme");
+    const themeBtn = document.getElementById("theme-toggle-btn");
+    if (savedTheme === "dark") {
+        document.body.classList.add("dark-mode");
+        if (themeBtn) themeBtn.innerText = "☀️";
+    } else if (savedTheme === "light") {
+        document.body.classList.remove("dark-mode");
+        if (themeBtn) themeBtn.innerText = "🌙";
     }
 })();
