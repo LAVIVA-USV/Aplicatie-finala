@@ -123,7 +123,7 @@ def aware(value):
 def blocks(db, name, start, end):
     return db.execute(text('''
         SELECT start_at, end_at FROM rezervari
-        WHERE sala_nume = :name AND status = 'confirmata' AND start_at < :end AND end_at > :start
+        WHERE sala_nume = :name AND status IN ('confirmata', 'in_asteptare') AND start_at < :end AND end_at > :start
         UNION ALL
         SELECT start_at, end_at FROM mentenanta
         WHERE sala_nume = :name AND start_at < :end AND end_at > :start
@@ -156,11 +156,26 @@ class BookingCreate(BaseModel):
     participants: int | None = Field(default=None, ge=1)
 
 
+def is_restricted_room(room_name: str) -> bool:
+    digits = ''.join(ch for ch in str(room_name) if ch.isdigit())
+    return bool(digits) and digits[0] in ('1', '4')
+
+
+def map_booking_status(db_status: str) -> str:
+    return {
+        'confirmata': 'approved',
+        'in_asteptare': 'pending',
+        'respinsa': 'rejected',
+        'anulata': 'cancelled_by_user',
+    }.get(db_status, 'cancelled_by_user')
+
+
 def booking_out(row):
     return {
         'id': row['id'], 'room_id': row['sala_nume'], 'user_id': row['utilizator_id'],
+        'user_name': row.get('user_name'), 'user_email': row.get('user_email'),
         'start_time': aware(row['start_at']), 'end_time': aware(row['end_at']),
-        'status': 'approved' if row['status'] == 'confirmata' else 'cancelled_by_user',
+        'status': map_booking_status(row['status']),
         'database_status': row['status'], 'participants': None, 'hold_expires_at': None,
         'decision_note': None, 'cancelled_at': None, 'cancel_maintenance_id': None,
     }
@@ -183,10 +198,11 @@ def create_booking(request: Request, data: BookingCreate, user=Depends(identity)
         raise DomainError('VALIDATION_ERROR', {'field': 'participants', 'reason': 'Schema rezervari nu stochează numărul de participanți.'})
     if blocks(db, data.room_id, start, end):
         raise DomainError('SLOT_TAKEN')
-    overlap = db.execute(text("SELECT id FROM rezervari WHERE utilizator_id = :id AND status = 'confirmata' AND start_at < :end AND end_at > :start LIMIT 1 FOR UPDATE"), {'id': user['id'], 'start': start, 'end': end}).first()
+    overlap = db.execute(text("SELECT id FROM rezervari WHERE utilizator_id = :id AND status IN ('confirmata', 'in_asteptare') AND start_at < :end AND end_at > :start LIMIT 1 FOR UPDATE"), {'id': user['id'], 'start': start, 'end': end}).first()
     if overlap:
         raise DomainError('USER_OVERLAP')
-    result = db.execute(text("INSERT INTO rezervari (sala_nume, utilizator_id, start_at, end_at, status) VALUES (:name, :user, :start, :end, 'confirmata')"), {'name': data.room_id, 'user': user['id'], 'start': start, 'end': end})
+    initial_status = 'in_asteptare' if (user['rol'] == 'student' and is_restricted_room(data.room_id)) else 'confirmata'
+    result = db.execute(text("INSERT INTO rezervari (sala_nume, utilizator_id, start_at, end_at, status) VALUES (:name, :user, :start, :end, :status)"), {'name': data.room_id, 'user': user['id'], 'start': start, 'end': end, 'status': initial_status})
     row = db.execute(text('SELECT * FROM rezervari WHERE id = :id'), {'id': result.lastrowid}).mappings().one()
     return booking_out(row)
 
@@ -220,3 +236,42 @@ def cancel(id: int, user=Depends(identity), db=Depends(get_db, scope='function')
     if row['status'] != 'anulata':
         db.execute(text("UPDATE rezervari SET status = 'anulata' WHERE id = :id"), {'id': id})
     return booking_out({**row, 'status': 'anulata'})
+
+
+@router.get('/coordinator/bookings')
+def coordinator_bookings(user=Depends(identity), db=Depends(get_db, scope='function')):
+    if user['rol'] != 'profesor':
+        raise DomainError('FORBIDDEN')
+    rows = db.execute(text("""
+        SELECT r.*, u.nume AS user_name, u.email AS user_email
+        FROM rezervari r
+        JOIN utilizatori u ON u.id = r.utilizator_id
+        ORDER BY (r.status = 'in_asteptare') DESC, r.start_at DESC
+    """)).mappings()
+    return [booking_out(row) for row in rows if is_restricted_room(row['sala_nume'])]
+
+
+@router.post('/bookings/{id}/approve')
+def approve_booking(id: int, user=Depends(identity), db=Depends(get_db, scope='function')):
+    if user['rol'] != 'profesor':
+        raise DomainError('FORBIDDEN')
+    row = db.execute(text('SELECT * FROM rezervari WHERE id = :id FOR UPDATE'), {'id': id}).mappings().first()
+    if not row:
+        raise DomainError('NOT_FOUND')
+    if row['status'] != 'in_asteptare':
+        raise DomainError('INVALID_STATE')
+    db.execute(text("UPDATE rezervari SET status = 'confirmata' WHERE id = :id"), {'id': id})
+    return booking_out({**row, 'status': 'confirmata'})
+
+
+@router.post('/bookings/{id}/reject')
+def reject_booking(id: int, user=Depends(identity), db=Depends(get_db, scope='function')):
+    if user['rol'] != 'profesor':
+        raise DomainError('FORBIDDEN')
+    row = db.execute(text('SELECT * FROM rezervari WHERE id = :id FOR UPDATE'), {'id': id}).mappings().first()
+    if not row:
+        raise DomainError('NOT_FOUND')
+    if row['status'] != 'in_asteptare':
+        raise DomainError('INVALID_STATE')
+    db.execute(text("UPDATE rezervari SET status = 'respinsa' WHERE id = :id"), {'id': id})
+    return booking_out({**row, 'status': 'respinsa'})
