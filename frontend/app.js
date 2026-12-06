@@ -323,7 +323,7 @@ function actualizeazaSumarEtaje() {
     [0, 1, 2, 3, 4].forEach((etaj, idx) => {
         const lista = saliPeEtaje[etaj] || [];
         const active = lista.filter(r => r.active).length;
-        const restrictionat = (etaj === 1 || etaj === 4) && rolCurent === "student";
+        const restrictionat = false;
         const strongEl = footerCols[idx].querySelector("strong");
         if (!strongEl) return;
 
@@ -456,7 +456,8 @@ function schimbaEtaj(numarEtaj) {
 
     const listaSali = saliPeEtaje[numarEtaj] || [];
     const rolCurent = (localStorage.getItem("userRole") || "student").toLowerCase();
-    const esteRestrictionat = (numarEtaj === 1 || numarEtaj === 4) && rolCurent === "student";
+    const esteRestrictionat = false;
+    const necesitaAprobare = (numarEtaj === 1 || numarEtaj === 4) && rolCurent === "student";
 
     roomsGrid.innerHTML = "";
     roomsGrid.className = "floor-rooms-grid floor-blueprint";
@@ -477,11 +478,11 @@ function schimbaEtaj(numarEtaj) {
     } else {
         listaSali.forEach((room, idx) => {
             const statusClass = esteRestrictionat ? "gray" : (room.active ? "green" : "yellow");
-            const statusText = esteRestrictionat
-                ? (currentLang === "ro" ? "Restricționat" : "Restricted")
-                : (room.active
-                    ? (currentLang === "ro" ? "Disponibil" : "Available")
-                    : (currentLang === "ro" ? "Mentenanță" : "Maintenance"));
+            const statusText = !room.active
+                ? (currentLang === "ro" ? "Mentenanță" : "Maintenance")
+                : (necesitaAprobare
+                    ? (currentLang === "ro" ? "Necesită aprobare" : "Approval required")
+                    : (currentLang === "ro" ? "Disponibil" : "Available"));
 
             const roomDiv = document.createElement("div");
             roomDiv.className = `mini-room-box ${statusClass}${salaSelectataHarta?.id === room.id ? " selected" : ""}`;
@@ -529,6 +530,7 @@ function afiseazaDetaliiSalaHarta(room, esteRestrictionat) {
         contentBox.insertBefore(inspector, footer);
     }
 
+    const necesitaAprobare = (etajSelectat === 1 || etajSelectat === 4) && (localStorage.getItem("userRole") || "student").toLowerCase() === "student";
     const dotari = room.equipment?.length
         ? room.equipment.join(", ")
         : (currentLang === "ro" ? "Fără dotări specifice" : "No specific equipment");
@@ -540,8 +542,8 @@ function afiseazaDetaliiSalaHarta(room, esteRestrictionat) {
         </div>
         <div><strong>${currentLang === "ro" ? "Dotări:" : "Equipment:"}</strong> ${dotari}</div>
         <button type="button" class="floor-inspector-btn">
-            ${esteRestrictionat
-                ? (currentLang === "ro" ? "Indisponibil la acest etaj" : "Unavailable on this floor")
+            ${necesitaAprobare
+                ? (currentLang === "ro" ? "Solicită rezervare (cu aprobare) ↓" : "Request booking (approval required) ↓")
                 : (currentLang === "ro" ? "Localizează și rezervă sala ↓" : "Locate and book room ↓")}
         </button>
     `;
@@ -1023,7 +1025,7 @@ async function actualizeazaCalendarEtaj(numarEtaj = etajSelectat) {
     const [ySel, mSel, dSel] = selectedDate.split('-').map(Number);
     const ziSaptSel = new Date(Date.UTC(ySel, mSel - 1, dSel, 12, 0, 0)).getUTCDay();
     const blocatWeekend = ziSaptSel === 0 || (ziSaptSel === 6 && role.toLowerCase() === 'student');
-    const esteRestrictionat = ((numarEtaj === 1 || numarEtaj === 4) && role.toLowerCase() === 'student') || blocatWeekend;
+    const esteRestrictionat = blocatWeekend;
     const ore = [8, 9, 10, 11, 12, 13, 14, 15];
     hoursRow.innerHTML = '<div class="col-room-title"></div>' + ore.map(o => '<div class="hour-col">' + String(o).padStart(2, '0') + '</div>').join('');
     const selRange = intervalSelectatOre();
@@ -1178,7 +1180,7 @@ async function randeazaSaptamanaCalendar(numarEtaj = etajSelectat) {
     }
 
     const role = localStorage.getItem('userRole') || 'student';
-    const esteRestrictionat = (numarEtaj === 1 || numarEtaj === 4) && role === 'student';
+    const esteRestrictionat = false;
     const selRange = intervalSelectatOre();
     const token = ++calendarRequestToken;
 
@@ -1458,4 +1460,4 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         document.body.classList.remove("dark-mode");
         if (themeBtn) themeBtn.innerText = "🌙";
     }
-})();
+})();   
