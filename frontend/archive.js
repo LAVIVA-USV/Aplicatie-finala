@@ -314,7 +314,7 @@ function downloadBookingICS(b) {
 }
 
 async function cancelUserBooking(bookingId) {
-    if (!confirm(getArchText("confirm_cancel"))) return;
+    if (!(await confirmDialog(getArchText("confirm_cancel"), { danger: true }))) return;
     const base = typeof API_URL !== "undefined" ? API_URL : "http://127.0.0.1:8000";
     try {
         const res = await fetch(`${base}/bookings/${bookingId}/cancel`, {
@@ -327,12 +327,12 @@ async function cancelUserBooking(bookingId) {
             await actualizeazaCalendarEtaj(etajSelectat);
         }
     } catch {
-        alert(getArchText("err_cancel"));
+        notify.error(getArchText("err_cancel"));
     }
 }
 
 async function decideBookingRequest(bookingId, action) {
-    if (action === "reject" && !confirm(getArchText("confirm_reject"))) return;
+    if (action === "reject" && !(await confirmDialog(getArchText("confirm_reject"), { danger: true }))) return;
     const base = typeof API_URL !== "undefined" ? API_URL : "http://127.0.0.1:8000";
     try {
         const res = await fetch(`${base}/bookings/${bookingId}/${action}`, {
@@ -345,7 +345,7 @@ async function decideBookingRequest(bookingId, action) {
             await actualizeazaCalendarEtaj(etajSelectat);
         }
     } catch {
-        alert(getArchText("err_decision"));
+        notify.error(getArchText("err_decision"));
     }
 }
 

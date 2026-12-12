@@ -13,6 +13,9 @@
             location.replace("login.html");
         }
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -45,10 +48,6 @@
     <!-- SECȚIUNEA HERO -->
     <section class="hero-section">
         <div class="hero-content">
-            <div class="hero-badge">
-                <span class="line"></span>
-                <span data-i18n="hero_badge">SPAȚIU PENTRU IDEILE TALE</span>
-            </div>
             <h1 data-i18n="hero_title">Laboratorul potrivit.<br>La ora potrivită.</h1>
             <p data-i18n="hero_desc">Găsește și rezervă săli pentru laborator sau cercetare în Corp C. Verifică dotările, alege intervalul și continuă cu contul USV.</p>
             <div class="hero-links">
@@ -94,7 +93,6 @@
     <section id="search" class="filter-section">
         <div class="filter-header">
             <h2 data-i18n="filter_title">De ce spațiu ai nevoie?</h2>
-            <span class="demo-tag" data-i18n="filter_demo">CONFIGURARE FILTRE</span>
         </div>
         
         <div class="filter-grid">
@@ -122,12 +120,9 @@
                 </select>
             </div>
             <div class="filter-group">
-                <label for="filter-eq" data-i18n="label_eq">Echipamente</label>
-                <select id="filter-eq" class="filter-input-real">
-                    <option value="" data-i18n="option_eq">Alege dotările...</option>
-                    <option value="calculatoare" data-i18n="eq_calc">Calculatoare</option>
-                    <option value="cercetare" data-i18n="eq_research">Stații cercetare</option>
-                    <option value="imprimante" data-i18n="eq_print">Osciloscoape / Imprimante</option>
+                <label for="filter-floor" data-i18n="label_floor">Etaj</label>
+                <select id="filter-floor" class="filter-input-real">
+                    <option value="" data-i18n="option_floor">Toate etajele</option>
                 </select>
             </div>
             <button class="btn-search" onclick="cautaLaboratoare()" data-i18n="btn_search_action">
@@ -136,9 +131,6 @@
         </div>
 
         <div class="filter-tags">
-            <span class="tag-link" data-i18n="tag_floors">Toate etajele ⌄</span>
-            <span class="tag-link" data-i18n="tag_research">+ Stații de cercetare</span>
-            <span class="tag-link" data-i18n="tag_equip">+ Osciloscoape / imprimante</span>
             <label class="checkbox-label">
                 <input type="checkbox" id="check-disponibil" checked> <span data-i18n="check_disp">Doar săli disponibile</span>
             </label>
@@ -286,10 +278,8 @@
 
     </div>
 
+    <script src="ui.js"></script>
     <script src="app.js"></script>
     <script src="archive.js"></script>
 </body>
 </html>
-
-
-

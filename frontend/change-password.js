@@ -7,8 +7,16 @@ document.getElementById('password-form').addEventListener('submit', async event 
     const newPassword = document.getElementById('new-password').value;
     const confirmation = document.getElementById('confirm-password').value;
     error.textContent = '';
+    const fail = (message, fields = []) => {
+        error.textContent = message;
+        for (const id of ['old-password', 'new-password', 'confirm-password']) {
+            const el = document.getElementById(id);
+            if (fields.includes(id)) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+        }
+        notify.error(message, { title: 'Parola nu a fost schimbată' });
+    };
     if (newPassword !== confirmation || newPassword === oldPassword) {
-        error.textContent = 'Confirmă aceeași parolă nouă, diferită de parola actuală.';
+        fail('Confirmă aceeași parolă nouă, diferită de parola actuală.', ['new-password', 'confirm-password']);
         return;
     }
     const button = event.submitter;
@@ -20,7 +28,7 @@ document.getElementById('password-form').addEventListener('submit', async event 
             body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
         });
         if (response.status === 401) {
-            error.textContent = 'Parola actuală este incorectă sau sesiunea a expirat. Reautentifică-te dacă eroarea persistă.';
+            fail('Parola actuală este incorectă sau sesiunea a expirat. Reautentifică-te dacă eroarea persistă.', ['old-password']);
             return;
         }
         const data = await response.json();
@@ -28,7 +36,7 @@ document.getElementById('password-form').addEventListener('submit', async event 
         localStorage.setItem('token', data.access_token);
         location.replace('./#search');
     } catch (failure) {
-        error.textContent = failure.message || 'Conexiunea nu este disponibilă.';
+        fail(failure.message || 'Conexiunea nu este disponibilă.');
     } finally {
         button.disabled = false;
     }
