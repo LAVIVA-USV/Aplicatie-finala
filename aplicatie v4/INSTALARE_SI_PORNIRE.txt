@@ -1,251 +1,91 @@
-INSTALAREA ȘI PORNIREA APLICAȚIEI DE REZERVĂRI
+APLICAȚIA V4 — INSTALARE ȘI PORNIRE PAS CU PAS
 
-IMPORTANT — INSTALAREA V4 ÎN DOCKER
+Această procedură pornește aplicația v4 cu MySQL în Docker. Nu ai nevoie de
+Python, venv sau MySQL instalate local și nu trebuie să creezi manual baza de
+date. Docker va crea schema și va încărca sălile demo la prima pornire.
 
-Pentru o instalare nouă a aplicației v4, folosește secțiunea 8 („CREAREA ȘI
-POPULAREA BAZEI MYSQL ÎN DOCKER”). Comenzile se tastează în terminal, dar
-Docker Compose creează și pornește serverul MySQL într-un container Docker.
-Schema și datele inițiale sunt executate automat în container la prima pornire.
-Nu trebuie să instalezi sau să pornești MySQL pe calculator și nu trebuie să
-creezi baza manual din clientul MySQL.
+1. PORNEȘTE DOCKER DESKTOP
 
-Secțiunile 2–7 descriu varianta veche, pentru conectarea la o bază MySQL deja
-existentă pe calculator. Nu le urma pentru instalarea nouă v4 în Docker.
+Instalează Docker Desktop dacă nu este instalat, apoi pornește-l și așteaptă
+până când indică faptul că Docker funcționează.
 
-1. CE TREBUIE SĂ AI
+2. VERIFICĂ CONFIGURAȚIA LOCALĂ
 
-- Folderul complet „aplicatie v4”.
-- Docker Desktop pornit.
+În copia v4 pregătită pe acest calculator, fișierul backend/.env există deja
+și conține parole MySQL generate aleator și cheia aplicației. Nu trebuie să-l
+modifici. Păstrează-l privat și nu-l trimite public.
 
-Docker Compose pornește MySQL și backendul împreună, apoi servește interfața la
-http://localhost:8000. Nu sunt necesare Python sau MySQL instalate pe calculator
-pentru varianta Docker. Comenzile Docker se tastează în terminalul VS Code sau
-în terminalul sistemului.
+Dacă ai primit aplicația fără backend/.env (de exemplu, prin Git), copiază
+backend/.env.example ca backend/.env și înlocuiește parolele exemplu cu valori
+aleatoare. Folosește parole diferite pentru MYSQL_PASSWORD și
+MYSQL_ROOT_PASSWORD, doar cu litere și cifre; apoi setează JWT_SECRET la o
+valoare aleatoare de minimum 32 de caractere. Folosește aceeași valoare pentru
+MYSQL_PASSWORD în DATABASE_URL. Nu pune ghilimele în jurul valorilor.
 
-2. BAZA DE DATE
+3. DESCHIDE TERMINALUL ÎN FOLDERUL BACKEND
 
-Pe Mac-ul pe care a fost realizată integrarea, baza este deja instalată la
-127.0.0.1, portul 3306. Pentru folosirea pe același Mac treci la pasul 3.
+În Terminal, rulează:
 
-Pentru alt calculator trebuie transferată și baza MySQL. Copierea folderului
-aplicației nu transferă automat datele din MySQL.
+cd "/Users/candreavictor/Aplicatie IP (Inchiriere sali lab)/aplicatie v4/backend"
 
-Pe calculatorul care conține baza, poți crea exportul cu această comandă,
-dintr-un terminal în care comanda mysqldump este disponibilă:
+Dacă folderul aplicației este în altă locație, deschide folderul
+„aplicatie v4/backend” în File Explorer/Finder și deschide terminalul acolo.
 
-mysqldump -h 127.0.0.1 -P 3306 -u root -p --single-transaction --no-tablespaces --skip-add-drop-table --skip-add-drop-database --databases rezervare_laboratoare --result-file=rezervare_laboratoare_mysql.sql
+4. PORNEȘTE APLICAȚIA ȘI BAZA DE DATE
 
-Înlocuiește root cu utilizatorul tău MySQL, dacă este diferit. Introdu parola
-MySQL când este cerută. Dacă utilizatorul local nu are parolă, apasă Enter.
-Fișierul rezultat se creează în folderul curent al terminalului. Exportul
-conține și conturile cu hash-urile parolelor, deci păstrează-l privat.
-
-Transferă fișierul rezervare_laboratoare_mysql.sql pe calculatorul nou.
-Importă-l într-o instanță MySQL în care baza proiectului nu este deja populată.
-Exportul de mai sus omite comenzile de ștergere a tabelelor. Dacă există deja
-tabele cu aceleași nume, oprește importul și verifică baza destinație.
-
-Deschide clientul MySQL:
-
-mysql -h 127.0.0.1 -P 3306 -u root -p
-
-În consola MySQL rulează SOURCE cu calea reală a fișierului. Exemple:
-
-Windows:
-SOURCE C:/transfer/rezervare_laboratoare_mysql.sql;
-
-Mac:
-SOURCE /Users/numele_tau/transfer/rezervare_laboratoare_mysql.sql;
-
-Verifică importul în aceeași consolă:
-
-USE rezervare_laboratoare;
-SELECT COUNT(*) FROM utilizatori;
-SELECT COUNT(*) FROM sali;
-SELECT domeniu, rol FROM domenii_permise;
-
-Pentru conturile existente trebuie să existe domeniile:
-usv.ro cu rolul profesor
-student.usv.ro cu rolul student
-
-La final, închide clientul MySQL cu exit.
-
-Fișierul backend/schema.sql și migrările Alembic existente provin din varianta
-PostgreSQL a proiectului. Pentru această instalare folosește exportul MySQL
-descris mai sus.
-
-3. INSTALAREA PE WINDOWS
-
-Deschide în VS Code folderul „aplicatie v1”, apoi deschide un terminal.
-Comenzile de mai jos folosesc direct Python din mediul proiectului, astfel
-încât activarea mediului nu este necesară.
-
-cd backend
-py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip install "PyMySQL[rsa]==1.1.2" tzdata
-
-Dependențele suplimentare asigură autentificarea MySQL cu parole și baza de
-fusuri orare folosită pentru Europe/Bucharest.
-
-Dacă backend/.env nu există încă, creează-l din exemplu:
-
-copy .env.example .env
-
-Continuă cu pasul 5 pentru configurare.
-
-4. INSTALAREA PE MAC
-
-Deschide în VS Code folderul „aplicatie v1”, apoi deschide un terminal:
-
-cd backend
-python3.14 -m venv .venv
-./.venv/bin/python -m pip install -r requirements.txt
-./.venv/bin/python -m pip install "PyMySQL[rsa]==1.1.2" tzdata
-
-Dacă backend/.env nu există încă, creează-l din exemplu:
-
-cp .env.example .env
-
-Pe Mac-ul original aplicația poate folosi și mediul deja instalat în folderul
-vecin backend/.venv. O instalare nouă folosește mediul local creat mai sus.
-
-5. CONFIGURAREA FIȘIERULUI backend/.env
-
-Deschide fișierul .env în VS Code. Configurează conexiunea cu utilizatorul și
-parola MySQL de pe calculatorul unde rulează aplicația. Exemplu de format:
-
-DATABASE_URL=mysql+pymysql://UTILIZATOR:PAROLA@127.0.0.1:3306/rezervare_laboratoare?charset=utf8mb4
-APP_TIMEZONE=Europe/Bucharest
-ALLOWED_EMAIL_DOMAINS=usv.ro,student.usv.ro
-SCHEDULER_ENABLED=false
-
-UTILIZATOR și PAROLA sunt valori de înlocuit. Pentru un utilizator MySQL fără
-parolă, formatul conexiunii este mysql+pymysql://UTILIZATOR@127.0.0.1:3306/rezervare_laboratoare?charset=utf8mb4.
-Caracterele speciale din utilizator sau parolă trebuie codificate URL, de
-exemplu @ devine %40. Folosește portul real al serverului dacă diferă de 3306.
-
-Setează și JWT_SECRET la o valoare aleatoare de minimum 32 de caractere.
-Pe o instalare nouă o poți genera, din folderul backend, astfel:
-
-Windows:
-.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
-
-Mac:
-./.venv/bin/python -c "import secrets; print(secrets.token_urlsafe(48))"
-
-Copiază rezultatul după JWT_SECRET= în .env și salvează fișierul.
-Păstrează valoarea existentă la pornirile obișnuite. Schimbarea ei invalidează
-sesiunile utilizatorilor. Păstrează fișierul .env privat.
-
-Datele MySQL din DATABASE_URL sunt pentru conectarea backendului la server.
-Emailul și parola din pagina de autentificare sunt ale unui utilizator din
-tabelul utilizatori. Sunt două tipuri diferite de conturi.
-
-6. PORNIREA APLICAȚIEI
-
-Pornește MySQL Server. Din folderul backend al aplicației, rulează:
-
-Windows:
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-
-Mac:
-./.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-
-Pe Mac-ul original poți porni și din folderul „aplicatie v1” cu:
-
-python3 start.py
-
-Lasă terminalul deschis și accesează în browser:
-http://localhost:8000
-
-Documentația API este disponibilă la:
-http://localhost:8000/docs
-
-Autentifică-te cu un cont existent în utilizatori. Alege data și intervalul,
-apasă Caută, apoi folosește Vezi disponibilitatea sau Rezervă sala.
-Rezervările se salvează în tabelul rezervari.
-
-Pentru oprire apasă Ctrl+C în terminalul serverului. La următoarea utilizare
-pornești MySQL și repeți doar comanda de pornire. Instalarea dependențelor și
-importul bazei se fac la instalare sau când proiectul este actualizat.
-
-7. DACĂ APARE O PROBLEMĂ
-
-- Conexiune MySQL refuzată sau Access denied
-  Verifică dacă MySQL rulează, portul, utilizatorul și parola din .env.
-
-- Unknown database sau Table doesn't exist
-  Verifică importul bazei rezervare_laboratoare și numele din DATABASE_URL.
-
-- Email sau parolă incorectă
-  Verifică existența contului în utilizatori. parola_hash trebuie să conțină
-  un hash bcrypt valid, iar domeniul și rolul trebuie să corespundă unei
-  intrări din domenii_permise. Rolul real se citește din baza de date.
-  Fișierul vechi initial-passwords.csv aparține bazei PostgreSQL de dezvoltare.
-  Folosește parolele conturilor importate în MySQL.
-
-- ModuleNotFoundError
-  Rulează instalarea cu Python din .venv și pornește serverul cu același Python.
-
-- Portul 8000 este ocupat
-  Oprește instanța anterioară cu Ctrl+C sau pornește pe alt port, de exemplu
-  --port 8001, apoi deschide http://localhost:8001.
-
-- Nu apare nicio sală
-  Verifică dacă sali este populat, dacă activa=1 și dacă filtrele de capacitate
-  selectate permit afișarea sălilor existente.
-
-- Interfața pare veche după modificări
-  Reîncarcă pagina din browser. Fișierele frontend sunt servite de același
-  backend, de la adresa de mai sus.
-
-Verificare efectuată pe Mac-ul original cu baza MySQL existentă. Instalarea
-pe Windows și instalarea de la zero pe alt calculator nu au fost executate
-în această sesiune.
-
-
-8. DOCKER — CREAREA ȘI POPULAREA AUTOMATĂ A BAZEI MYSQL
-
-În această copie v4, fișierul backend/.env este deja configurat local cu
-parole generate aleator și o cheie JWT. Nu trebuie să creezi sau să editezi
-fișierul pentru această copie. Păstrează-l privat; este exclus din Git.
-
-Dacă muți aplicația pe alt calculator sau descarci proiectul din Git, fișierul
-.env nu se transferă. În acel caz, creează-l din backend/.env.example și setează
-parole locale diferite, aleatoare, formate din litere și cifre. Folosește aceeași
-parolă la MYSQL_PASSWORD și în DATABASE_URL, apoi setează un JWT_SECRET aleator
-de minimum 32 de caractere. Evită caracterele @, : și / în parola MySQL, fiindcă
-parola este inclusă în URL-ul de conexiune. Fișierul .env este exclus din Git.
-
-Pornește Docker Desktop, apoi din folderul backend rulează:
+Rulează:
 
 docker compose up --build -d
 
-Comanda de mai sus construiește backendul și pornește containerele Docker.
-Containerul MySQL rulează automat mysql-init/01-schema.sql pentru crearea
-schemei, apoi mysql-init/02-seed.sql pentru domeniile permise și sălile demo.
-Aceste scripturi sunt executate de serverul MySQL din container, nu de un server
-MySQL local. Nu este necesară deschiderea clientului mysql și nu trebuie rulate
-comenzi SQL manual în terminal. Datele rămân în volumul Docker mysql_data. MySQL este accesibil local pe portul 3307,
-API-ul și interfața la http://localhost:8000. Baza nu conține conturi demo și
-parole presetate.
+La prima pornire, Docker construiește backendul și pornește containerele.
+MySQL execută automat mysql-init/01-schema.sql pentru crearea tabelelor,
+apoi mysql-init/02-seed.sql pentru adăugarea domeniilor permise și a
+sălilor demo. Datele se păstrează în volumul Docker mysql_data. Nu deschide
+clientul MySQL și nu rula manual scripturile SQL.
 
-Creează un cont prin utilitarul din containerul backend:
+5. VERIFICĂ PORNIREA
+
+Rulează:
+
+docker compose ps
+
+Serviciile „db” și „backend” ar trebui să fie pornite. Apoi deschide în browser:
+
+http://localhost:8000
+
+6. CREEAZĂ PRIMUL CONT DE AUTENTIFICARE
+
+Baza nu include utilizatori sau parole presetate. În același terminal, rulează:
 
 docker compose exec backend python create_user.py
 
-Comanda deschide formularul interactiv în terminal, dar scriptul rulează în
-containerul backend și se conectează la MySQL din container. Introdu un email de
-pe domeniul permis și rolul corespunzător. Parola este cerută fără afișare și
-numai hash-ul bcrypt este stocat în tabela utilizatori.
-Pentru conturi suplimentare, repetă comanda. Domeniile și rolurile inițiale sunt
-în mysql-init/02-seed.sql; sălile demo pot fi editate acolo înainte de prima
-pornire.
+Introdu numele, emailul instituțional, rolul potrivit și parola de cel puțin
+10 caractere. Parola nu se afișează în terminal; aplicația salvează doar hash-ul
+ei. Domeniile inițiale sunt usv.ro pentru profesori și student.usv.ro pentru
+studenți. După crearea contului, autentifică-te la http://localhost:8000.
 
-Verifică starea serviciilor cu docker compose ps. Pentru loguri: docker compose
-logs -f backend db. Oprește aplicația cu docker compose down. Pentru a opri și
-șterge definitiv baza cu toate datele ei, inclusiv conturile și rezervările,
-folosește docker compose down -v. La o bază deja inițializată fișierele din
-mysql-init nu se execută din nou; modificările ulterioare se aplică separat
-folosind mysql client sau o migrare.
+7. OPRIRE ȘI REPORNIRE
+
+Pentru oprire fără ștergerea datelor:
+
+docker compose down
+
+Pentru următoarea pornire, deschide din nou terminalul în backend și rulează:
+
+docker compose up -d
+
+Nu folosi „docker compose down -v” decât dacă vrei să ștergi definitiv baza,
+conturile, sălile și rezervările salvate în volumul Docker.
+
+DACĂ APARE O PROBLEMĂ
+
+- Dacă Docker nu răspunde, deschide Docker Desktop și așteaptă să pornească.
+- Dacă portul 8000 este ocupat, oprește aplicația care îl folosește sau
+  modifică maparea portului în backend/docker-compose.yml.
+- Pentru mesajele serviciilor rulează „docker compose logs -f backend db”.
+- Dacă baza exista deja în volumul Docker, fișierele mysql-init nu se execută
+  din nou. Pentru o bază nouă de test poți folosi un volum nou; „down -v” șterge
+  datele existente și trebuie folosit cu grijă.
+
+Fișierul backend/schema.sql este pentru PostgreSQL și nu se folosește în
+procedura MySQL din Docker descrisă mai sus.
