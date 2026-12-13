@@ -1,0 +1,13 @@
+CONTURI DEMO - BAZA LOCALĂ APLICAȚIEI V4
+
+Profesor
+Email: demo.profesor@usv.ro
+Parolă: Laborator2026!
+
+Student
+Email: demo.student@student.usv.ro
+Parolă: Student2026!
+
+Acestea sunt conturi locale de test. Parolele sunt stocate în baza de date
+numai ca hash bcrypt. Schimbă-le înainte de folosirea aplicației într-un mediu
+real. Acest fișier este local și exclus din Git.

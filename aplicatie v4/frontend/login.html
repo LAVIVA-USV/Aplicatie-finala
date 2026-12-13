@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autentificare USV | Rezervări laboratoare</title>
+    <script>
+        if (location.hostname === "127.0.0.1" && location.port === "3000") {
+            const url = new URL(location.href);
+            url.hostname = "localhost";
+            location.replace(url);
+        }
+    </script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+
+    <!-- BARA DE NAVIGARE -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <div class="logo-box">USV</div>
+            <div class="brand-titles">
+                <span class="brand-title" data-i18n="nav_title">Rezervări laboratoare</span>
+                <span class="brand-subtitle">CORP C / SUCEAVA</span>
+            </div>
+        </div>
+        <div class="nav-actions">
+            <div class="lang-selector" style="cursor: pointer;">
+                <span id="lang-ro" class="lang-active">RO</span>
+                <span id="lang-en" class="lang-inactive">EN</span>
+            </div>
+            <!-- Buton comutare Zi / Noapte -->
+            <button id="theme-toggle-btn" class="theme-toggle" style="border:none; cursor:pointer; background: transparent; font-size: 16px;" title="Comută zi/noapte">🌙</button>
+        </div>
+    </header>
+
+    <main>
+        <section id="auth-section" class="auth-reservation-section">
+            <div class="auth-box-wrapper">
+                <div class="auth-info-pane">
+                    <h3 data-i18n="auth_box_title">Contul tău, accesul potrivit.</h3>
+                    <p data-i18n="auth_box_desc">În funcție de rolul tău în universitate, sistemul îți oferă permisiuni specifice pentru rezervare:</p>
+                    <ul class="role-list">
+                        <li><strong data-i18n="role_prof_title">Profesor:</strong> <span data-i18n="role_prof_desc">Aprobare directă și acces prioritar la resurse extinse.</span></li>
+                        <li><strong data-i18n="role_doc_title">Doctorand și cercetător:</strong> <span data-i18n="role_doc_desc">Acces la echipamente avansate și sloturi de noapte.</span></li>
+                        <li><strong data-i18n="role_stud_title">Student:</strong> <span data-i18n="role_stud_desc">Rezervări rapide în intervale stabilite de departament.</span></li>
+                    </ul>
+                </div>
+                
+                <form id="auth-form" class="auth-form-pane" method="post" novalidate>
+                    <h4 data-i18n="auth_form_title">Intră în contul USV</h4>
+                    <p data-i18n="auth_form_desc">Folosește contul instituțional (@usv.ro / @student.usv.ro).</p>
+                    
+                    <div class="form-field">
+                        <label for="user-role" data-i18n="label_role">Selectează Rolul</label>
+                        <select id="user-role" class="filter-input-real">
+                            <option value="student" data-i18n="opt_student">Student</option>
+                            <option value="doctorand" data-i18n="opt_doctorand">Doctorand / Masterand</option>
+                            <option value="profesor" data-i18n="opt_profesor">Profesor / Cadru Didactic</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="auth-email" data-i18n="label_email">Email instituțional</label>
+                        <input type="email" id="auth-email" aria-describedby="auth-error" autocomplete="username" required placeholder="nume.prenume@usv.ro" class="filter-input-real">
+                    </div>
+                    <div class="form-field">
+                        <label for="auth-pass" data-i18n="label_pass">Parolă</label>
+                        <input type="password" id="auth-pass" aria-describedby="auth-error" autocomplete="current-password" required placeholder="••••••••" class="filter-input-real">
+                    </div>
+
+                    <div id="auth-feedback" role="alert" hidden>
+                        <p id="auth-error"></p>
+                    </div>
+
+                    <button class="btn-search full-width" type="submit" id="btn-auth-submit" data-i18n="btn_auth_submit">Autentificare USV →</button>
+                    
+                    <button type="button" id="btn-cerere-coordonator" class="btn-card-action secondary full-width" style="margin-top: 8px; display: none;" onclick="cereAccesCoordonator()" data-i18n="btn_req_coord">
+                        ✉️ Solicită acces de la profesorul coordonator
+                    </button>
+                </form>
+            </div>
+        </section>
+    </main>
+    <script src="ui.js"></script>
+    <script src="app.js?v=2"></script>
+</body>
+</html>
