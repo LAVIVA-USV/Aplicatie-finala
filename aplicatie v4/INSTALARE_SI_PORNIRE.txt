@@ -1,15 +1,26 @@
 INSTALAREA ȘI PORNIREA APLICAȚIEI DE REZERVĂRI
 
+IMPORTANT — INSTALAREA V4 ÎN DOCKER
+
+Pentru o instalare nouă a aplicației v4, folosește secțiunea 8 („CREAREA ȘI
+POPULAREA BAZEI MYSQL ÎN DOCKER”). Comenzile se tastează în terminal, dar
+Docker Compose creează și pornește serverul MySQL într-un container Docker.
+Schema și datele inițiale sunt executate automat în container la prima pornire.
+Nu trebuie să instalezi sau să pornești MySQL pe calculator și nu trebuie să
+creezi baza manual din clientul MySQL.
+
+Secțiunile 2–7 descriu varianta veche, pentru conectarea la o bază MySQL deja
+existentă pe calculator. Nu le urma pentru instalarea nouă v4 în Docker.
+
 1. CE TREBUIE SĂ AI
 
-- Folderul complet „aplicatie v1”, cu subfolderele backend și frontend.
-- Python 3.14 și MySQL Server pornit.
-- Baza MySQL „rezervare_laboratoare”, cu structura și datele proiectului.
-- Datele de conectare la MySQL și un cont al aplicației din tabelul utilizatori.
+- Folderul complet „aplicatie v4”.
+- Docker Desktop pornit.
 
-Frontendul și backendul pornesc împreună. Adresa aplicației este
-http://localhost:8000. Comenzile pentru instalare se rulează în terminalul
-din VS Code sau în terminalul sistemului.
+Docker Compose pornește MySQL și backendul împreună, apoi servește interfața la
+http://localhost:8000. Nu sunt necesare Python sau MySQL instalate pe calculator
+pentru varianta Docker. Comenzile Docker se tastează în terminalul VS Code sau
+în terminalul sistemului.
 
 2. BAZA DE DATE
 
@@ -194,7 +205,7 @@ pe Windows și instalarea de la zero pe alt calculator nu au fost executate
 în această sesiune.
 
 
-8. CREAREA ȘI POPULAREA BAZEI MYSQL ÎN DOCKER
+8. DOCKER — CREAREA ȘI POPULAREA AUTOMATĂ A BAZEI MYSQL
 
 Din folderul aplicatie v4/backend, creează configurația locală:
 
@@ -214,18 +225,23 @@ Pornește Docker Desktop, apoi din folderul backend rulează:
 
 docker compose up --build -d
 
-La prima pornire Docker creează schema MySQL din mysql-init/01-schema.sql și o
-populează cu domeniile permise și sălile demo din mysql-init/02-seed.sql. Datele
-rămân în volumul Docker mysql_data. MySQL este accesibil local pe portul 3307,
+Comanda de mai sus construiește backendul și pornește containerele Docker.
+Containerul MySQL rulează automat mysql-init/01-schema.sql pentru crearea
+schemei, apoi mysql-init/02-seed.sql pentru domeniile permise și sălile demo.
+Aceste scripturi sunt executate de serverul MySQL din container, nu de un server
+MySQL local. Nu este necesară deschiderea clientului mysql și nu trebuie rulate
+comenzi SQL manual în terminal. Datele rămân în volumul Docker mysql_data. MySQL este accesibil local pe portul 3307,
 API-ul și interfața la http://localhost:8000. Baza nu conține conturi demo și
 parole presetate.
 
-Creează un cont fără să expui parola în clar:
+Creează un cont prin utilitarul din containerul backend:
 
 docker compose exec backend python create_user.py
 
-Introdu un email de pe domeniul permis și rolul corespunzător. Scriptul cere
-parola ascunsă în terminal și stochează numai hash-ul bcrypt în utilizatori.
+Comanda deschide formularul interactiv în terminal, dar scriptul rulează în
+containerul backend și se conectează la MySQL din container. Introdu un email de
+pe domeniul permis și rolul corespunzător. Parola este cerută fără afișare și
+numai hash-ul bcrypt este stocat în tabela utilizatori.
 Pentru conturi suplimentare, repetă comanda. Domeniile și rolurile inițiale sunt
 în mysql-init/02-seed.sql; sălile demo pot fi editate acolo înainte de prima
 pornire.
