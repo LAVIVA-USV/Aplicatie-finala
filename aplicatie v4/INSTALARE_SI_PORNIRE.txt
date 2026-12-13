@@ -207,19 +207,16 @@ pe Windows și instalarea de la zero pe alt calculator nu au fost executate
 
 8. DOCKER — CREAREA ȘI POPULAREA AUTOMATĂ A BAZEI MYSQL
 
-Din folderul aplicatie v4/backend, creează configurația locală:
+În această copie v4, fișierul backend/.env este deja configurat local cu
+parole generate aleator și o cheie JWT. Nu trebuie să creezi sau să editezi
+fișierul pentru această copie. Păstrează-l privat; este exclus din Git.
 
-Mac/Linux:
-cp .env.example .env
-
-Windows PowerShell:
-Copy-Item .env.example .env
-
-Deschide backend/.env și înlocuiește parolele exemplu cu două valori
-diferite, aleatoare, formate din litere și cifre. Nu folosi parole cu @, : sau /
-pentru că MYSQL_PASSWORD intră în URL-ul de conexiune al backendului. Generează
-un JWT_SECRET aleator de minimum 32 caractere și completează-l în același fișier.
-Fișierul .env nu se distribuie și este exclus din Git.
+Dacă muți aplicația pe alt calculator sau descarci proiectul din Git, fișierul
+.env nu se transferă. În acel caz, creează-l din backend/.env.example și setează
+parole locale diferite, aleatoare, formate din litere și cifre. Folosește aceeași
+parolă la MYSQL_PASSWORD și în DATABASE_URL, apoi setează un JWT_SECRET aleator
+de minimum 32 de caractere. Evită caracterele @, : și / în parola MySQL, fiindcă
+parola este inclusă în URL-ul de conexiune. Fișierul .env este exclus din Git.
 
 Pornește Docker Desktop, apoi din folderul backend rulează:
 
