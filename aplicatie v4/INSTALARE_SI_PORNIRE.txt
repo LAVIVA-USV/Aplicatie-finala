@@ -1,91 +1,161 @@
-APLICAȚIA V4 — INSTALARE ȘI PORNIRE PAS CU PAS
+APLICAȚIA V4 — INSTALARE ȘI PORNIRE PE UN MAC NOU
 
-Această procedură pornește aplicația v4 cu MySQL în Docker. Nu ai nevoie de
-Python, venv sau MySQL instalate local și nu trebuie să creezi manual baza de
-date. Docker va crea schema și va încărca sălile demo la prima pornire.
+Acest ghid pornește de la un Mac fără Docker, Python, venv sau MySQL. Baza de
+date și backendul rulează în Docker. Nu instala MySQL și nu crea baza manual.
 
-1. PORNEȘTE DOCKER DESKTOP
+PASUL 1 — COPIAZĂ APLICAȚIA PE MAC
 
-Instalează Docker Desktop dacă nu este instalat, apoi pornește-l și așteaptă
-până când indică faptul că Docker funcționează.
+Copiază folderul complet „aplicatie v4” în Documents, astfel încât calea să fie
+„Documents/aplicatie v4”. Comenzile de mai jos presupun această locație. Dacă ai
+primit aplicația prin Git sau arhivă și nu există backend/.env, îl vei genera la
+pasul 4. Nu partaja public fișierul backend/.env.
 
-2. VERIFICĂ CONFIGURAȚIA LOCALĂ
+PASUL 2 — INSTALEAZĂ INSTRUMENTELE DE COMANDĂ
 
-În copia v4 pregătită pe acest calculator, fișierul backend/.env există deja
-și conține parole MySQL generate aleator și cheia aplicației. Nu trebuie să-l
-modifici. Păstrează-l privat și nu-l trimite public.
+Deschide aplicația Terminal. Dacă instalatorul Homebrew cere uneltele Apple,
+rulează comanda de mai jos și termină instalarea în fereastra care se deschide:
 
-Dacă ai primit aplicația fără backend/.env (de exemplu, prin Git), copiază
-backend/.env.example ca backend/.env și înlocuiește parolele exemplu cu valori
-aleatoare. Folosește parole diferite pentru MYSQL_PASSWORD și
-MYSQL_ROOT_PASSWORD, doar cu litere și cifre; apoi setează JWT_SECRET la o
-valoare aleatoare de minimum 32 de caractere. Folosește aceeași valoare pentru
-MYSQL_PASSWORD în DATABASE_URL. Nu pune ghilimele în jurul valorilor.
+xcode-select --install
 
-3. DESCHIDE TERMINALUL ÎN FOLDERUL BACKEND
+Instalează Homebrew:
 
-În Terminal, rulează:
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-cd "/Users/candreavictor/Aplicatie IP (Inchiriere sali lab)/aplicatie v4/backend"
+Configurează Homebrew pentru zsh (comanda detectează automat tipul de procesor):
 
-Dacă folderul aplicației este în altă locație, deschide folderul
-„aplicatie v4/backend” în File Explorer/Finder și deschide terminalul acolo.
+if [ "$(uname -m)" = "arm64" ]; then
+  echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+else
+  echo 'eval "$(/usr/local/bin/brew shellenv)"' >> ~/.zprofile
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
 
-4. PORNEȘTE APLICAȚIA ȘI BAZA DE DATE
+Verifică instalarea:
 
-Rulează:
+brew --version
+
+PASUL 3 — INSTALEAZĂ ȘI PORNEȘTE DOCKER DESKTOP
+
+Instalează Docker Desktop:
+
+brew install --cask docker-desktop
+
+Dacă terminalul cere parola Mac-ului pentru instalare, introdu parola contului
+Mac. Caracterele nu se afișează în timp ce tastezi. Pornește Docker Desktop:
+
+open -a Docker
+
+La prima pornire, acceptă condițiile din fereastra Docker Desktop și așteaptă
+până când aplicația indică faptul că Docker funcționează. Verifică în Terminal:
+
+docker --version
+docker compose version
+
+Dacă apare „command not found”, închide și redeschide Terminal după instalarea
+Docker Desktop. Dacă Docker Desktop cere configurare la prima pornire, finalizeaz-o
+în fereastra aplicației.
+
+PASUL 4 — INTRĂ ÎN FOLDERUL BACKEND ȘI PREGĂTEȘTE CONFIGURAȚIA
+
+Intră în folderul backend (presupunând că ai copiat aplicația în Documents):
+
+cd "$HOME/Documents/aplicatie v4/backend"
+
+Dacă backend/.env există deja în copia pregătită, păstrează-l și treci la pasul 5.
+Dacă nu există (de exemplu, după descărcarea din Git), generează automat unul cu
+parole aleatoare și cheia aplicației. Rulează blocul complet:
+
+if [ ! -f .env ]; then
+  umask 077
+  APP_DB_PASSWORD="$(openssl rand -hex 24)"
+  ROOT_DB_PASSWORD="$(openssl rand -hex 24)"
+  APP_JWT_SECRET="$(openssl rand -hex 48)"
+  cat > .env <<EOF_ENV
+DATABASE_URL=mysql+pymysql://rezervari:${APP_DB_PASSWORD}@127.0.0.1:3307/rezervare_laboratoare?charset=utf8mb4
+JWT_SECRET=${APP_JWT_SECRET}
+ALLOWED_EMAIL_DOMAINS=usv.ro,student.usv.ro
+APP_TIMEZONE=Europe/Bucharest
+CORS_ORIGINS=http://localhost:3000
+SMTP_HOST=localhost
+SMTP_PORT=1025
+SMTP_FROM=laboratoare@usv.ro
+SCHEDULER_ENABLED=false
+MYSQL_DATABASE=rezervare_laboratoare
+MYSQL_USER=rezervari
+MYSQL_PASSWORD=${APP_DB_PASSWORD}
+MYSQL_ROOT_PASSWORD=${ROOT_DB_PASSWORD}
+MYSQL_PORT=3307
+EOF_ENV
+  unset APP_DB_PASSWORD ROOT_DB_PASSWORD APP_JWT_SECRET
+  echo "backend/.env a fost creat. Păstrează-l privat."
+else
+  echo "backend/.env există deja; îl păstrez."
+fi
+
+PASUL 5 — PORNEȘTE APLICAȚIA
+
+Asigură-te că Terminalul este încă în folderul aplicatie v4/backend. Rulează:
 
 docker compose up --build -d
 
-La prima pornire, Docker construiește backendul și pornește containerele.
-MySQL execută automat mysql-init/01-schema.sql pentru crearea tabelelor,
-apoi mysql-init/02-seed.sql pentru adăugarea domeniilor permise și a
-sălilor demo. Datele se păstrează în volumul Docker mysql_data. Nu deschide
-clientul MySQL și nu rula manual scripturile SQL.
+La prima pornire, Docker descarcă imaginile necesare, creează containerul MySQL,
+creează tabelele și încarcă automat domeniile permise și sălile demo. Apoi pornește
+backendul. Aceste acțiuni se desfășoară în containere; nu rula scripturile SQL
+manual și nu porni un server MySQL separat.
 
-5. VERIFICĂ PORNIREA
-
-Rulează:
+Verifică serviciile:
 
 docker compose ps
 
-Serviciile „db” și „backend” ar trebui să fie pornite. Apoi deschide în browser:
+Când serviciile sunt pornite, deschide aplicația în browser:
 
 http://localhost:8000
 
-6. CREEAZĂ PRIMUL CONT DE AUTENTIFICARE
+PASUL 6 — CREEAZĂ CONTUL CU CARE TE AUTENTIFICI
 
-Baza nu include utilizatori sau parole presetate. În același terminal, rulează:
+Baza nouă nu are conturi cu parole presetate. Creează contul în Terminal:
 
 docker compose exec backend python create_user.py
 
-Introdu numele, emailul instituțional, rolul potrivit și parola de cel puțin
-10 caractere. Parola nu se afișează în terminal; aplicația salvează doar hash-ul
-ei. Domeniile inițiale sunt usv.ro pentru profesori și student.usv.ro pentru
-studenți. După crearea contului, autentifică-te la http://localhost:8000.
+Introdu numele, emailul instituțional, rolul și parola. Parola trebuie să aibă
+minimum 10 caractere; nu se afișează în timp ce o tastezi. Scriptul stochează
+numai hash-ul parolei. Domeniile inițiale sunt usv.ro pentru profesori și
+student.usv.ro pentru studenți. După mesajul de confirmare, autentifică-te la
+http://localhost:8000.
 
-7. OPRIRE ȘI REPORNIRE
+PORNIREA ÎN ZILELE URMĂTOARE
 
-Pentru oprire fără ștergerea datelor:
+Deschide Docker Desktop. În Terminal, intră în folderul backend și pornește
+serviciile existente:
+
+cd "$HOME/Documents/aplicatie v4/backend"
+docker compose up -d
+
+Apoi deschide http://localhost:8000.
+
+OPRIREA APLICAȚIEI
+
+Din folderul backend rulează:
 
 docker compose down
 
-Pentru următoarea pornire, deschide din nou terminalul în backend și rulează:
+Comanda oprește aplicația, dar păstrează baza de date și conturile. Nu rula
+„docker compose down -v” decât dacă vrei să ștergi definitiv toate datele bazei.
 
-docker compose up -d
+DACĂ PORNIREA NU REUȘEȘTE
 
-Nu folosi „docker compose down -v” decât dacă vrei să ștergi definitiv baza,
-conturile, sălile și rezervările salvate în volumul Docker.
+Vezi mesajele serviciilor:
 
-DACĂ APARE O PROBLEMĂ
+docker compose logs -f backend db
 
-- Dacă Docker nu răspunde, deschide Docker Desktop și așteaptă să pornească.
-- Dacă portul 8000 este ocupat, oprește aplicația care îl folosește sau
-  modifică maparea portului în backend/docker-compose.yml.
-- Pentru mesajele serviciilor rulează „docker compose logs -f backend db”.
-- Dacă baza exista deja în volumul Docker, fișierele mysql-init nu se execută
-  din nou. Pentru o bază nouă de test poți folosi un volum nou; „down -v” șterge
-  datele existente și trebuie folosit cu grijă.
+Dacă Docker nu răspunde, deschide Docker Desktop și așteaptă să pornească.
+Dacă portul 8000 este ocupat, închide aplicația care îl folosește. Dacă portul
+3307 este ocupat, schimbă MYSQL_PORT în backend/.env și pornește din nou.
 
-Fișierul backend/schema.sql este pentru PostgreSQL și nu se folosește în
-procedura MySQL din Docker descrisă mai sus.
+Fișierul backend/schema.sql este pentru PostgreSQL; nu se folosește la pornirea
+MySQL din Docker.
+
+Documentația oficială pentru instalare:
+Homebrew: https://docs.brew.sh/Installation
+Docker Desktop pentru Mac: https://docs.docker.com/desktop/setup/install/mac-install/
