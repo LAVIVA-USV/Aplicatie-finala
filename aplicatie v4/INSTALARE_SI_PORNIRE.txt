@@ -1,5 +1,60 @@
 APLICAȚIA V4 — INSTALARE ȘI PORNIRE PE UN MAC NOU
 
+COMENZI RAPIDE — MAC NOU
+
+1) Instalează Homebrew (în Terminal):
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+2) Configurează Homebrew și instalează Docker Desktop:
+if [ "$(uname -m)" = "arm64" ]; then
+  echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+else
+  echo 'eval "$(/usr/local/bin/brew shellenv)"' >> ~/.zprofile
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
+brew install --cask docker-desktop
+open -a Docker
+
+3) Acceptă condițiile Docker Desktop și așteaptă să pornească. Apoi, în Terminal:
+cd "$HOME/Documents/aplicatie v4/backend"
+
+Dacă fișierul .env lipsește, creează-l folosind PASUL 4 din instrucțiunile Mac de mai jos.
+În copia pregătită, backend/.env există deja.
+
+4) Pornește aplicația și baza:
+docker compose up --build -d
+docker compose ps
+open http://localhost:8000
+
+5) Autentifică-te cu conturile din backend/CONTURI_DEMO.txt.
+
+COMENZI RAPIDE — WINDOWS 10/11 NOU
+
+1) În PowerShell ca Administrator:
+wsl --install
+
+Repornește Windows dacă ți se cere. Apoi deschide PowerShell:
+wsl --update
+winget install --id Docker.DockerDesktop --exact
+
+2) Pornește Docker Desktop și acceptă condițiile. Într-un PowerShell nou:
+Set-Location "$HOME\Documentsplicatie v4ackend"
+
+Dacă fișierul .env lipsește, creează-l folosind PASUL 5 din instrucțiunile Windows de mai jos.
+În copia pregătită, backend/.env există deja.
+
+3) Pornește aplicația și baza:
+docker compose up --build -d
+docker compose ps
+Start-Process "http://localhost:8000"
+
+4) Autentifică-te cu conturile din backend\CONTURI_DEMO.txt.
+
+Pentru pașii compleți, inclusiv instalarea Docker și crearea .env pe un sistem
+curat, continuă cu secțiunea corespunzătoare sistemului tău de operare de mai jos.
+
+
 Acest ghid pornește de la un Mac fără Docker, Python, venv sau MySQL. Baza de
 date și backendul rulează în Docker. Nu instala MySQL și nu crea baza manual.
 
