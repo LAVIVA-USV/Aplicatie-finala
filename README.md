@@ -1,40 +1,27 @@
 # Aplicație rezervări laboratoare
 
-Frontendul și API-ul rulează împreună la http://localhost:8000. Baza activă este MySQL `rezervare_laboratoare`, de pe acest Mac, la portul 3306.
+Frontendul și API-ul rulează împreună în backend la http://localhost:8000. Dezvoltarea locală poate folosi un server MySQL existent sau Docker Compose cu MySQL 8.4 și volum persistent.
 
-## Pornire
+## Pornire recomandată cu Docker
 
-Din folderul `aplicatie v1` rulează:
-
-```sh
-python3 start.py
-```
-
-Se folosește mediul Python local din `backend/.venv`, dacă există, sau mediul existent din folderul vecin `backend/.venv`. MySQL trebuie să fie pornit.
-
-## Instalare pe alt calculator
+Din `backend`:
 
 ```sh
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Pe Windows activează mediul cu `.venv\Scripts\activate`. Completează `DATABASE_URL` și `JWT_SECRET` în `.env`. Importă separat baza MySQL a proiectului, inclusiv datele și `domenii_permise`. Din folderul `backend` pornește `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+Configurează în `.env` secrete unice și puternice pentru `JWT_SECRET`, `MYSQL_PASSWORD` și `MYSQL_ROOT_PASSWORD`, apoi rulează:
+
+```sh
+docker compose up --build -d
+```
+
+Detaliile transferului bazei MySQL existente și rulării fără Docker sunt în [`backend/LOCAL.md`](backend/LOCAL.md). MySQL din container este o bază separată: importă dump-ul existent dacă vrei să păstrezi datele. Datele containerului persistă în volumul Docker `mysql_data`.
 
 ## Date și funcții
 
 - Conturile se citesc din `utilizatori`, iar parolele se verifică prin bcrypt. Domeniul și rolul trebuie să corespundă unei intrări din `domenii_permise`.
-- Sălile se citesc din `sali`, rezervările din `rezervari`, iar mentenanța din `mentenanta`. Identificatorul unei săli este numele său.
+- Sălile se citesc din `sali`, rezervările din `rezervari`, iar mentenanța din `mentenanta`.
 - MySQL DATETIME se interpretează în fusul `Europe/Bucharest`.
-- Schema nu stochează etaj, echipamente, program de lucru, participanți sau aprobări de coordonator. Disponibilitatea scade rezervările confirmate și mentenanța din ziua selectată.
-- API-ul creează rezervări direct cu statusul `confirmata`. Anularea proprietarului schimbă statusul în `anulata`. Rutele disponibile se văd la http://localhost:8000/docs.
-- Schema etajelor și tabelul ilustrativ din frontend păstrează exemplele originale.
-
-Baza MySQL existentă se administrează separat. Migrările Alembic și fișierul `backend/schema.sql` provin din backendul PostgreSQL inițial și nu se aplică bazei MySQL. Exportă baza ta MySQL pentru a o transfera pe alt calculator.
-
-Pentru Docker setează `DOCKER_DATABASE_URL` către baza MySQL existentă, accesibilă din container, apoi folosește configurația din `backend/docker-compose.yml`.
-
-Parolele și configurațiile locale sunt excluse din Git.
+- Schema MySQL existentă este administrată separat; migrările Alembic și `backend/schema.sql` nu se aplică acestei baze.
+- Configurațiile și parolele locale din `.env` sunt excluse din Git.
