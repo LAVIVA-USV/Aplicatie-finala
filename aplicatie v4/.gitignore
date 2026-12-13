@@ -6,3 +6,4 @@ backend/initial-passwords.csv
 *.pyc
 .DS_Store
 node_modules/
+

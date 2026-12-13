@@ -112,17 +112,18 @@ Când serviciile sunt pornite, deschide aplicația în browser:
 
 http://localhost:8000
 
-PASUL 6 — CREEAZĂ CONTUL CU CARE TE AUTENTIFICI
+PASUL 6 — AUTENTIFICĂ-TE
 
-Baza nouă nu are conturi cu parole presetate. Creează contul în Terminal:
+Baza nouă conține un cont demo de profesor și unul de student. Folosește
+adresele și parolele din backend/CONTURI_DEMO.txt. Aceste parole sunt pentru
+instalare locală și trebuie schimbate înaintea unei utilizări reale.
+
+Pentru a adăuga conturi suplimentare, rulează în Terminal:
 
 docker compose exec backend python create_user.py
 
-Introdu numele, emailul instituțional, rolul și parola. Parola trebuie să aibă
-minimum 10 caractere; nu se afișează în timp ce o tastezi. Scriptul stochează
-numai hash-ul parolei. Domeniile inițiale sunt usv.ro pentru profesori și
-student.usv.ro pentru studenți. După mesajul de confirmare, autentifică-te la
-http://localhost:8000.
+Introdu numele, emailul instituțional, rolul și parola de minimum 10 caractere.
+Parola nu se afișează și se salvează numai hash-ul ei.
 
 PORNIREA ÎN ZILELE URMĂTOARE
 
@@ -255,15 +256,18 @@ deschide:
 
 Start-Process "http://localhost:8000"
 
-7. CREEAZĂ CONTUL DE AUTENTIFICARE
+7. AUTENTIFICĂ-TE
 
-În același PowerShell rulează:
+Baza nouă conține conturile demo din backend\CONTURI_DEMO.txt. Folosește
+adresele și parolele din fișier pentru a te autentifica. Schimbă-le înaintea
+unei utilizări reale.
+
+Pentru a crea alte conturi, rulează în PowerShell:
 
 docker compose exec backend python create_user.py
 
 Introdu numele, emailul instituțional, rolul și parola de minimum 10 caractere.
-Parola nu se afișează și se salvează numai hash-ul ei. Domeniile inițiale sunt
-usv.ro pentru profesori și student.usv.ro pentru studenți.
+Parola nu se afișează și se stochează numai ca hash.
 
 PORNIREA ÎN ZILELE URMĂTOARE ȘI OPRIREA
 
