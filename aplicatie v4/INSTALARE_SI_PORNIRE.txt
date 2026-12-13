@@ -39,7 +39,7 @@ wsl --update
 winget install --id Docker.DockerDesktop --exact
 
 2) Pornește Docker Desktop și acceptă condițiile. Într-un PowerShell nou:
-Set-Location "$HOME\Documentsplicatie v4ackend"
+Set-Location "$HOME/Documents/aplicatie v4/backend"
 
 Dacă fișierul .env lipsește, creează-l folosind PASUL 5 din instrucțiunile Windows de mai jos.
 În copia pregătită, backend/.env există deja.
