@@ -156,6 +156,131 @@ Dacă portul 8000 este ocupat, închide aplicația care îl folosește. Dacă po
 Fișierul backend/schema.sql este pentru PostgreSQL; nu se folosește la pornirea
 MySQL din Docker.
 
+
+INSTALARE ȘI PORNIRE PE WINDOWS 10/11
+
+Acești pași sunt pentru un Windows nou. Nu ai nevoie de Python, venv sau MySQL
+instalate local.
+
+1. COPIAZĂ APLICAȚIA
+
+Copiază folderul complet „aplicatie v4” în Documents, astfel încât calea să fie:
+
+$HOME\Documents\aplicatie v4
+
+2. INSTALEAZĂ WSL 2
+
+Deschide PowerShell ca Administrator și rulează:
+
+wsl --install
+
+Dacă Windows cere repornirea calculatorului, repornește-l, deschide din nou
+PowerShell și rulează:
+
+wsl --update
+
+3. INSTALEAZĂ DOCKER DESKTOP
+
+Deschide PowerShell normal și rulează:
+
+winget install --id Docker.DockerDesktop --exact
+
+După instalare, pornește Docker Desktop:
+
+Start-Process "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe"
+
+La prima pornire, acceptă condițiile și așteaptă să pornească Docker. Închide și
+redeschide PowerShell, apoi verifică:
+
+docker --version
+docker compose version
+
+4. DESCHIDE FOLDERUL BACKEND
+
+În PowerShell rulează:
+
+Set-Location "$HOME\Documents\aplicatie v4\backend"
+
+5. CREEAZĂ CONFIGURAȚIA DACĂ LIPSEȘTE
+
+Dacă backend/.env a fost primit împreună cu aplicația, păstrează-l și treci la
+pasul 6. Dacă lipsește (de exemplu, după descărcarea din Git), rulează blocul
+complet de mai jos în PowerShell; el generează parole sigure și creează .env:
+
+if (-not (Test-Path .env)) {
+  function New-RandomHex([int]$ByteCount) {
+    $bytes = New-Object byte[] $ByteCount
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+      $rng.GetBytes($bytes)
+      return [System.BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+    } finally { $rng.Dispose() }
+  }
+  $appPassword = New-RandomHex 24
+  $rootPassword = New-RandomHex 24
+  $jwtSecret = New-RandomHex 48
+  @"
+DATABASE_URL=mysql+pymysql://rezervari:${appPassword}@127.0.0.1:3307/rezervare_laboratoare?charset=utf8mb4
+JWT_SECRET=${jwtSecret}
+ALLOWED_EMAIL_DOMAINS=usv.ro,student.usv.ro
+APP_TIMEZONE=Europe/Bucharest
+CORS_ORIGINS=http://localhost:3000
+SMTP_HOST=localhost
+SMTP_PORT=1025
+SMTP_FROM=laboratoare@usv.ro
+SCHEDULER_ENABLED=false
+MYSQL_DATABASE=rezervare_laboratoare
+MYSQL_USER=rezervari
+MYSQL_PASSWORD=${appPassword}
+MYSQL_ROOT_PASSWORD=${rootPassword}
+MYSQL_PORT=3307
+"@ | Set-Content -Path .env -Encoding ascii
+  Remove-Variable appPassword,rootPassword,jwtSecret
+  Write-Host 'backend/.env a fost creat. Păstrează-l privat.'
+} else {
+  Write-Host 'backend/.env există deja; îl păstrez.'
+}
+
+6. PORNEȘTE APLICAȚIA ȘI CREEAZĂ BAZA
+
+Asigură-te că PowerShell este în „aplicatie v4/backend” și rulează:
+
+docker compose up --build -d
+
+docker compose ps
+
+Docker creează schema MySQL și încarcă sălile demo la prima pornire. Nu porni
+MySQL separat și nu rula manual scripturile SQL. Când serviciile sunt pornite,
+deschide:
+
+Start-Process "http://localhost:8000"
+
+7. CREEAZĂ CONTUL DE AUTENTIFICARE
+
+În același PowerShell rulează:
+
+docker compose exec backend python create_user.py
+
+Introdu numele, emailul instituțional, rolul și parola de minimum 10 caractere.
+Parola nu se afișează și se salvează numai hash-ul ei. Domeniile inițiale sunt
+usv.ro pentru profesori și student.usv.ro pentru studenți.
+
+PORNIREA ÎN ZILELE URMĂTOARE ȘI OPRIREA
+
+Pornește Docker Desktop, apoi în PowerShell:
+
+Set-Location "$HOME\Documents\aplicatie v4\backend"
+docker compose up -d
+Start-Process "http://localhost:8000"
+
+Pentru oprire fără ștergerea datelor:
+
+docker compose down
+
+Nu folosi „docker compose down -v” decât dacă vrei să ștergi definitiv baza,
+conturile și rezervările.
+
 Documentația oficială pentru instalare:
 Homebrew: https://docs.brew.sh/Installation
 Docker Desktop pentru Mac: https://docs.docker.com/desktop/setup/install/mac-install/
+Docker Desktop pentru Windows: https://docs.docker.com/desktop/setup/install/windows-install/
