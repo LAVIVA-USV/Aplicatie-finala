@@ -329,9 +329,10 @@ function actualizeazaSumarEtaje() {
     if (footerCols.length < 5) return;
     const rolCurent = (localStorage.getItem("userRole") || "student").toLowerCase();
 
+    const ocupate = window.__saliOcupatePeInterval || new Set();
     [0, 1, 2, 3, 4].forEach((etaj, idx) => {
         const lista = saliPeEtaje[etaj] || [];
-        const active = lista.filter(r => r.active).length;
+        const active = lista.filter(r => r.active && !ocupate.has(r.id)).length;
         const restrictionat = false;
         const strongEl = footerCols[idx].querySelector("strong");
         if (!strongEl) return;
@@ -754,53 +755,9 @@ function afiseazaSali(rooms) {
         info.textContent = room.floor == null ? capacity : `${capacity} · ${currentLang === 'ro' ? 'Etaj' : 'Floor'} ${room.floor}`;
         const equipment = document.createElement('p');
         equipment.textContent = room.equipment.join(', ');
-        const button = document.createElement('button');
-        button.className = 'room-unavailable-message';
-        button.textContent = currentLang === 'ro' ? 'Sala indisponibila' : 'Room unavailable';
-        button.disabled = true;
-        button.setAttribute('aria-disabled', 'true');
         const availability = document.createElement('p');
         availability.className = 'room-availability';
         availability.setAttribute('role', 'status');
-        button.addEventListener('click', async () => {
-            let slot;
-            availability.dataset.state = 'error';
-            try {
-                slot = intervalRezervareSelectat();
-            } catch (error) {
-                availability.textContent = error.message;
-                return;
-            }
-            button.disabled = true;
-            availability.dataset.state = 'pending';
-            availability.textContent = currentLang === 'ro' ? 'Se verifică disponibilitatea…' : 'Checking availability…';
-            const selectedKey = () => `${document.getElementById('filter-date').value}|${document.getElementById('filter-time').value}`;
-            try {
-                const response = await fetch(`${API_URL}/rooms/${encodeURIComponent(room.id)}/availability?date=${encodeURIComponent(slot.date)}`, {
-                    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-                });
-                if (response.status === 401) {
-                    localStorage.removeItem('token');
-                    localStorage.removeItem('userRole');
-                    location.replace('login.html');
-                    return;
-                }
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message);
-                if (selectedKey() !== slot.key) return;
-                const available = esteDisponibila(data, slot);
-                availability.dataset.state = available ? 'available' : 'unavailable';
-                availability.textContent = descrieDisponibilitatea(available, slot);
-            } catch (error) {
-                if (selectedKey() !== slot.key) return;
-                availability.dataset.state = 'error';
-                availability.textContent = currentLang === 'ro'
-                    ? 'Disponibilitatea nu a putut fi verificată. Încearcă din nou.'
-                    : 'Availability could not be checked. Please try again.';
-            } finally {
-                button.disabled = false;
-            }
-        });
         const bookingButton = document.createElement('button');
         bookingButton.type = 'button';
         bookingButton.className = 'btn-card-action primary booking-button';
@@ -818,7 +775,7 @@ function afiseazaSali(rooms) {
                 delete availability.dataset.state;
             }
         });
-        card.append(title, info, equipment, button, bookingButton, bookingFeedback, availability);
+        card.append(title, info, equipment, bookingButton, bookingFeedback, availability);
         grid.appendChild(card);
     }
 }
@@ -925,6 +882,7 @@ async function rezervaLaborator(room, button, feedback) {
                 || data.message || translations[currentLang].booking_failed);
         }
         button.dataset.bookedSlot = slot.key;
+        button.dataset.unavailableSlot = slot.key;
         feedback.dataset.state = 'success';
         feedback.textContent = `${translations[currentLang].booking_confirmed} #${booking.id} · ${room.name} · ${slot.date} · ${slot.time}`;
     } catch (error) {
@@ -1513,42 +1471,57 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         // state: "free" | "maintenance" | "booked"
         const key = `${document.getElementById("filter-date")?.value || ""}|${document.getElementById("filter-time")?.value || ""}`;
         if (btn) {
-            btn.dataset.inMaintenance = state === "maintenance" ? "true" : "false";
-            btn.dataset.isBooked = state === "booked" ? "true" : "false";
+            btn.disabled = false;
+            btn.dataset.isBooked = "false";
             if (state === "maintenance") {
-                btn.disabled = false;
+                btn.dataset.inMaintenance = "true";
                 btn.style.background = "#64748B";
                 btn.textContent = currentLang === "ro" ? "✓ Scoate din mentenanță" : "✓ End maintenance";
-            } else if (state === "booked") {
-                btn.disabled = true;
-                btn.style.background = "#94A3B8";
-                btn.textContent = currentLang === "ro" ? "Sală deja rezervată" : "Room already booked";
             } else {
-                btn.disabled = false;
+                btn.dataset.inMaintenance = "false";
                 btn.style.background = "#D97706";
                 btn.textContent = currentLang === "ro" ? "🔧 Marchează în mentenanță" : "🔧 Set maintenance";
             }
         }
         if (bookBtn) {
-            if (state === "maintenance") {
-                bookBtn.dataset.maintenanceSlot = key;
+            if (state === "maintenance" || state === "booked") {
+                bookBtn.dataset.unavailableSlot = key;
                 bookBtn.disabled = true;
+                bookBtn.style.background = "#94A3B8";
+                bookBtn.style.borderColor = "#94A3B8";
+                bookBtn.style.cursor = "not-allowed";
+                bookBtn.textContent = currentLang === "ro" ? "Sală indisponibilă" : "Room unavailable";
             } else {
-                delete bookBtn.dataset.maintenanceSlot;
+                delete bookBtn.dataset.unavailableSlot;
+                bookBtn.style.background = "";
+                bookBtn.style.borderColor = "";
+                bookBtn.style.cursor = "";
+                bookBtn.textContent = translations[currentLang].btn_book;
                 if (typeof actualizeazaButoaneRezervare === "function") actualizeazaButoaneRezervare();
             }
         }
     }
 
-    // Ne asiguram ca actualizeazaButoaneRezervare pastreaza dezactivat butonul daca sala e in mentenanta pe acel slot
+    // Ne asiguram ca actualizeazaButoaneRezervare pastreaza butonul albastru ca "Sala indisponibila" daca slotul e ocupat sau in mentenanta
     if (typeof actualizeazaButoaneRezervare === "function") {
         const origUpdateBook = actualizeazaButoaneRezervare;
         actualizeazaButoaneRezervare = function () {
             origUpdateBook();
             const key = `${document.getElementById("filter-date")?.value || ""}|${document.getElementById("filter-time")?.value || ""}`;
             document.querySelectorAll(".booking-button").forEach(button => {
-                if (button.dataset.maintenanceSlot && button.dataset.maintenanceSlot === key) {
+                const esteIndisponibil = (button.dataset.unavailableSlot && button.dataset.unavailableSlot === key)
+                    || (button.dataset.bookedSlot && button.dataset.bookedSlot === key);
+                if (esteIndisponibil) {
                     button.disabled = true;
+                    button.style.background = "#94A3B8";
+                    button.style.borderColor = "#94A3B8";
+                    button.style.cursor = "not-allowed";
+                    button.textContent = currentLang === "ro" ? "Sală indisponibilă" : "Room unavailable";
+                } else {
+                    button.style.background = "";
+                    button.style.borderColor = "";
+                    button.style.cursor = "";
+                    button.textContent = translations[currentLang].btn_book;
                 }
             });
         };
@@ -1759,5 +1732,111 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
             }));
         };
         window.actualizeazaCalendarEtaj = actualizeazaCalendarEtaj;
+    }
+})();
+
+
+// Afiseaza in sectiunea "Dotari clare. Alegeri simple." doar cardurile salilor de pe etajul selectat
+(function () {
+    let toateSalileIncarcate = [];
+
+    function etajSala(room) {
+        const m = String(room.name || room.id || "").match(/([0-4])\d{2}/);
+        return m ? Number(m[1]) : null;
+    }
+
+    if (typeof afiseazaSali === "function") {
+        const origAfiseazaSali = afiseazaSali;
+        afiseazaSali = function (rooms, _isFloorRender = false) {
+            if (!_isFloorRender) {
+                toateSalileIncarcate = Array.isArray(rooms) ? rooms : [];
+            }
+            const filtrate = toateSalileIncarcate.filter(r => etajSala(r) === Number(etajSelectat));
+            return origAfiseazaSali.call(this, filtrate);
+        };
+        window.afiseazaSali = afiseazaSali;
+    }
+
+    if (typeof schimbaEtaj === "function") {
+        const origSchimbaEtajCards = schimbaEtaj;
+        schimbaEtaj = function (numarEtaj, ...rest) {
+            const res = origSchimbaEtajCards.apply(this, [numarEtaj, ...rest]);
+            if (toateSalileIncarcate.length && typeof afiseazaSali === "function") {
+                afiseazaSali(toateSalileIncarcate, true);
+            }
+            return res;
+        };
+        window.schimbaEtaj = schimbaEtaj;
+    }
+})();
+
+
+// Sincronizeaza contoarele X / Y libere din footer cu Data si Intervalul orar selectate
+(function () {
+    window.__saliOcupatePeInterval = new Set();
+
+    async function recalculeazaSaliLibereFooter() {
+        const token = localStorage.getItem("token");
+        const date = document.getElementById("filter-date")?.value;
+        const time = document.getElementById("filter-time")?.value;
+        const ocupate = new Set();
+
+        if (!token || !date || typeof saliPeEtaje === "undefined") {
+            window.__saliOcupatePeInterval = ocupate;
+            if (typeof actualizeazaSumarEtaje === "function") actualizeazaSumarEtaje();
+            return;
+        }
+
+        const hasInterval = Boolean(time && time.includes("-"));
+        const [start, end] = hasInterval ? time.split("-") : ["08:00", "16:00"];
+        const startIso = dataOraBucuresti(date, start);
+        const endIso = dataOraBucuresti(date, end);
+        const toate = [0, 1, 2, 3, 4].flatMap(e => saliPeEtaje[e] || []);
+
+        await Promise.all(toate.map(async (room) => {
+            if (!room.active) {
+                ocupate.add(room.id);
+                return;
+            }
+            try {
+                const res = await fetch(`${API_URL}/rooms/${encodeURIComponent(room.id)}/availability?date=${encodeURIComponent(date)}`, {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                if (!res.ok) return;
+                const intervals = await res.json();
+                if (!Array.isArray(intervals)) return;
+                if (hasInterval) {
+                    if (!esteDisponibila(intervals, { startTime: startIso, endTime: endIso })) {
+                        ocupate.add(room.id);
+                    }
+                } else {
+                    const totalZi = new Date(endIso).getTime() - new Date(startIso).getTime();
+                    const liberZi = intervals.reduce((acc, iv) => {
+                        const s = Math.max(new Date(iv.start_time).getTime(), new Date(startIso).getTime());
+                        const e = Math.min(new Date(iv.end_time).getTime(), new Date(endIso).getTime());
+                        return acc + Math.max(0, e - s);
+                    }, 0);
+                    if (liberZi < totalZi - 60000) {
+                        ocupate.add(room.id);
+                    }
+                }
+            } catch {}
+        }));
+
+        window.__saliOcupatePeInterval = ocupate;
+        if (typeof actualizeazaSumarEtaje === "function") actualizeazaSumarEtaje();
+    }
+
+    if (typeof actualizeazaCalendarEtaj === "function") {
+        const origCal = actualizeazaCalendarEtaj;
+        actualizeazaCalendarEtaj = async function (numarEtaj = etajSelectat) {
+            await origCal.apply(this, [numarEtaj]);
+            await recalculeazaSaliLibereFooter();
+        };
+        window.actualizeazaCalendarEtaj = actualizeazaCalendarEtaj;
+    }
+
+    for (const id of ["filter-date", "filter-time"]) {
+        document.getElementById(id)?.addEventListener("change", () => recalculeazaSaliLibereFooter());
     }
 })();
