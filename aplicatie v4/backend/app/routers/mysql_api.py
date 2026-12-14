@@ -247,6 +247,7 @@ def coordinator_bookings(user=Depends(identity), db=Depends(get_db, scope='funct
         SELECT r.*, u.nume AS user_name, u.email AS user_email
         FROM rezervari r
         JOIN utilizatori u ON u.id = r.utilizator_id
+        WHERE u.rol = 'student'
         ORDER BY (r.status = 'in_asteptare') DESC, r.start_at DESC
     """)).mappings()
     return [booking_out(row) for row in rows if is_restricted_room(row['sala_nume'])]
