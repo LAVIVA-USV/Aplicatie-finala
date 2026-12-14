@@ -105,6 +105,7 @@ def room(db, name, lock=False):
 
 @router.get('/rooms')
 def rooms(capacity: int = 1, floor: int | None = None, equipment: str | None = None, user=Depends(identity), db=Depends(get_db, scope='function')):
+    ensure_corp_c_rooms(db)
     # These attributes do not exist in the supplied schema.
     if floor is not None or equipment:
         raise DomainError('VALIDATION_ERROR', {'unsupported_filters': ['floor', 'equipment']})
@@ -341,3 +342,29 @@ def remove_room_maintenance(name: str, start_time: AwareDatetime, end_time: Awar
         {'name': name, 'start': start, 'end': end},
     )
     return {'status': 'ok'}
+
+
+CORP_C_REAL_ROOMS = [
+    ('C001', 'Corp C', 18, 1), ('C002', 'Corp C', 16, 1), ('C003', 'Corp C', 16, 1),
+    ('C004', 'Corp C', 14, 1), ('C005', 'Corp C', 14, 1), ('C006', 'Corp C', 12, 1),
+    ('C101', 'Corp C', 23, 1), ('C102', 'Corp C', 22, 1), ('C103', 'Corp C', 20, 1),
+    ('C104', 'Corp C', 20, 1), ('C105', 'Corp C', 18, 1), ('C107', 'Corp C', 16, 1), ('C109', 'Corp C', 15, 1),
+    ('C201', 'Corp C', 33, 1), ('C202', 'Corp C', 32, 1), ('C203', 'Corp C', 30, 1),
+    ('C204', 'Corp C', 30, 1), ('C205', 'Corp C', 29, 1), ('C207', 'Corp C', 28, 1), ('C209', 'Corp C', 28, 1),
+    ('C301', 'Corp C', 30, 1), ('C302', 'Corp C', 28, 1), ('C303', 'Corp C', 26, 1),
+    ('C304', 'Corp C', 25, 1), ('C305', 'Corp C', 24, 1), ('C306', 'Corp C', 23, 1), ('C307', 'Corp C', 22, 1),
+    ('C401d', 'Corp C', 20, 1), ('C404', 'Corp C', 20, 1), ('C405', 'Corp C', 18, 1),
+    ('C406', 'Corp C', 18, 1), ('C407', 'Corp C', 16, 1), ('C408', 'Corp C', 16, 1), ('C409', 'Corp C', 15, 1),
+]
+
+
+def ensure_corp_c_rooms(db):
+    for fake in ('C401', 'C402', 'C403'):
+        db.execute(text('DELETE FROM rezervari WHERE sala_nume = :nume'), {'nume': fake})
+        db.execute(text('DELETE FROM mentenanta WHERE sala_nume = :nume'), {'nume': fake})
+        db.execute(text('DELETE IGNORE FROM sali WHERE nume = :nume'), {'nume': fake})
+    for nume, cladire, capacitate, activa in CORP_C_REAL_ROOMS:
+        db.execute(text('''
+            INSERT IGNORE INTO sali (nume, cladire, capacitate, activa)
+            VALUES (:nume, :cladire, :capacitate, :activa)
+        '''), {'nume': nume, 'cladire': cladire, 'capacitate': capacitate, 'activa': activa})
