@@ -275,3 +275,69 @@ def reject_booking(id: int, user=Depends(identity), db=Depends(get_db, scope='fu
         raise DomainError('INVALID_STATE')
     db.execute(text("UPDATE rezervari SET status = 'respinsa' WHERE id = :id"), {'id': id})
     return booking_out({**row, 'status': 'respinsa'})
+
+
+class MaintenanceSlotCreate(BaseModel):
+    start_time: AwareDatetime
+    end_time: AwareDatetime
+    reason: str | None = Field(default=None, max_length=255)
+
+
+@router.get('/rooms/{name}/maintenance')
+def list_room_maintenance(name: str, date: date, user=Depends(identity), db=Depends(get_db, scope='function')):
+    room(db, name)
+    start = datetime.combine(date, time.min)
+    end = start + timedelta(days=1)
+    rows = db.execute(text('''
+        SELECT id, sala_nume, start_at, end_at, motiv
+        FROM mentenanta
+        WHERE sala_nume = :name AND start_at < :end AND end_at > :start
+        ORDER BY start_at
+    '''), {'name': name, 'start': start, 'end': end}).mappings().all()
+    return [
+        {
+            'id': r['id'],
+            'room_id': r['sala_nume'],
+            'start_time': aware(r['start_at']),
+            'end_time': aware(r['end_at']),
+            'reason': r['motiv'],
+        }
+        for r in rows
+    ]
+
+
+@router.post('/rooms/{name}/maintenance', status_code=201)
+def add_room_maintenance(name: str, data: MaintenanceSlotCreate, user=Depends(identity), db=Depends(get_db, scope='function')):
+    if str(user['rol']).lower() not in ('profesor', 'admin', 'cadru_didactic'):
+        raise DomainError('FORBIDDEN')
+    room(db, name, lock=True)
+    if data.end_time <= data.start_time:
+        raise DomainError('VALIDATION_ERROR')
+    start, end = local_time(data.start_time), local_time(data.end_time)
+    if blocks(db, name, start, end):
+        raise DomainError('SLOT_TAKEN')
+    motiv = (data.reason or '').strip() or 'Mentenanță tehnică'
+    result = db.execute(
+        text('INSERT INTO mentenanta (sala_nume, start_at, end_at, motiv) VALUES (:name, :start, :end, :motiv)'),
+        {'name': name, 'start': start, 'end': end, 'motiv': motiv},
+    )
+    return {
+        'id': result.lastrowid,
+        'room_id': name,
+        'start_time': aware(start),
+        'end_time': aware(end),
+        'reason': motiv,
+    }
+
+
+@router.delete('/rooms/{name}/maintenance')
+def remove_room_maintenance(name: str, start_time: AwareDatetime, end_time: AwareDatetime, user=Depends(identity), db=Depends(get_db, scope='function')):
+    if str(user['rol']).lower() not in ('profesor', 'admin', 'cadru_didactic'):
+        raise DomainError('FORBIDDEN')
+    room(db, name, lock=True)
+    start, end = local_time(start_time), local_time(end_time)
+    db.execute(
+        text('DELETE FROM mentenanta WHERE sala_nume = :name AND start_at < :end AND end_at > :start'),
+        {'name': name, 'start': start, 'end': end},
+    )
+    return {'status': 'ok'}

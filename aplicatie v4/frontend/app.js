@@ -1484,3 +1484,280 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         if (themeBtn) themeBtn.innerText = "🌙";
     }
 })();   
+
+// LAVIVA-19: Mentenanta pe interval orar cu blocare reciproca (rezervare <-> mentenanta) si buton gri #64748B
+(function () {
+    const esteStaff = () => ["profesor", "admin", "cadru_didactic"].includes((localStorage.getItem("userRole") || "").toLowerCase());
+
+    function intervalMentenantaSelectat() {
+        const date = document.getElementById("filter-date")?.value;
+        const time = document.getElementById("filter-time")?.value;
+        if (!date || !time || !time.includes("-")) {
+            throw new Error(
+                currentLang === "ro"
+                    ? "Selectează mai întâi Data și Intervalul orar din filtrele de sus."
+                    : "Please select Date and Time interval from the top filters first."
+            );
+        }
+        const [start, end] = time.split("-");
+        return {
+            date,
+            time,
+            key: `${date}|${time}`,
+            startTime: dataOraBucuresti(date, start),
+            endTime: dataOraBucuresti(date, end),
+        };
+    }
+
+    function seteazaStareCard(btn, bookBtn, state) {
+        // state: "free" | "maintenance" | "booked"
+        const key = `${document.getElementById("filter-date")?.value || ""}|${document.getElementById("filter-time")?.value || ""}`;
+        if (btn) {
+            btn.dataset.inMaintenance = state === "maintenance" ? "true" : "false";
+            btn.dataset.isBooked = state === "booked" ? "true" : "false";
+            if (state === "maintenance") {
+                btn.disabled = false;
+                btn.style.background = "#64748B";
+                btn.textContent = currentLang === "ro" ? "✓ Scoate din mentenanță" : "✓ End maintenance";
+            } else if (state === "booked") {
+                btn.disabled = true;
+                btn.style.background = "#94A3B8";
+                btn.textContent = currentLang === "ro" ? "Sală deja rezervată" : "Room already booked";
+            } else {
+                btn.disabled = false;
+                btn.style.background = "#D97706";
+                btn.textContent = currentLang === "ro" ? "🔧 Marchează în mentenanță" : "🔧 Set maintenance";
+            }
+        }
+        if (bookBtn) {
+            if (state === "maintenance") {
+                bookBtn.dataset.maintenanceSlot = key;
+                bookBtn.disabled = true;
+            } else {
+                delete bookBtn.dataset.maintenanceSlot;
+                if (typeof actualizeazaButoaneRezervare === "function") actualizeazaButoaneRezervare();
+            }
+        }
+    }
+
+    // Ne asiguram ca actualizeazaButoaneRezervare pastreaza dezactivat butonul daca sala e in mentenanta pe acel slot
+    if (typeof actualizeazaButoaneRezervare === "function") {
+        const origUpdateBook = actualizeazaButoaneRezervare;
+        actualizeazaButoaneRezervare = function () {
+            origUpdateBook();
+            const key = `${document.getElementById("filter-date")?.value || ""}|${document.getElementById("filter-time")?.value || ""}`;
+            document.querySelectorAll(".booking-button").forEach(button => {
+                if (button.dataset.maintenanceSlot && button.dataset.maintenanceSlot === key) {
+                    button.disabled = true;
+                }
+            });
+        };
+        window.actualizeazaButoaneRezervare = actualizeazaButoaneRezervare;
+    }
+
+    async function sincronizeazaCarduriMentenanta() {
+        const token = localStorage.getItem("token");
+        const date = document.getElementById("filter-date")?.value;
+        const time = document.getElementById("filter-time")?.value;
+        const cards = document.querySelectorAll(".labs-cards-grid .lab-detail-card");
+        if (!token || !cards.length) return;
+
+        if (!date || !time || !time.includes("-")) {
+            cards.forEach(card => {
+                const btn = card.querySelector(".btn-maintenance-toggle");
+                const bookBtn = card.querySelector(".booking-button");
+                seteazaStareCard(btn, bookBtn, "free");
+            });
+            return;
+        }
+
+        const [start, end] = time.split("-");
+        const startIso = dataOraBucuresti(date, start);
+        const endIso = dataOraBucuresti(date, end);
+        const sStart = new Date(startIso).getTime();
+        const sEnd = new Date(endIso).getTime();
+
+        await Promise.all(Array.from(cards).map(async (card) => {
+            const roomId = card.querySelector("h3")?.textContent?.trim();
+            const btn = card.querySelector(".btn-maintenance-toggle");
+            const bookBtn = card.querySelector(".booking-button");
+            if (!roomId) return;
+            try {
+                const [maintRes, availRes] = await Promise.all([
+                    fetch(`${API_URL}/rooms/${encodeURIComponent(roomId)}/maintenance?date=${encodeURIComponent(date)}`, {
+                        headers: { "Authorization": `Bearer ${token}` }
+                    }),
+                    fetch(`${API_URL}/rooms/${encodeURIComponent(roomId)}/availability?date=${encodeURIComponent(date)}`, {
+                        headers: { "Authorization": `Bearer ${token}` }
+                    })
+                ]);
+                const items = maintRes.ok ? await maintRes.json() : [];
+                const inMaint = Array.isArray(items) && items.some(m => new Date(m.start_time).getTime() < sEnd && new Date(m.end_time).getTime() > sStart);
+                if (inMaint) {
+                    seteazaStareCard(btn, bookBtn, "maintenance");
+                    return;
+                }
+                const intervals = availRes.ok ? await availRes.json() : null;
+                const isAvail = Array.isArray(intervals) ? esteDisponibila(intervals, { startTime: startIso, endTime: endIso }) : true;
+                seteazaStareCard(btn, bookBtn, isAvail ? "free" : "booked");
+            } catch {}
+        }));
+    }
+
+    async function comutaMentenantaInterval(room, btn, bookBtn, feedbackEl) {
+        let slot;
+        try {
+            slot = intervalMentenantaSelectat();
+        } catch (err) {
+            if (feedbackEl) {
+                feedbackEl.dataset.state = "error";
+                feedbackEl.textContent = err.message;
+            }
+            return;
+        }
+
+        const esteDejaInMentenanta = btn.dataset.inMaintenance === "true";
+        btn.disabled = true;
+
+        try {
+            if (!esteDejaInMentenanta) {
+                const reason = window.prompt(
+                    currentLang === "ro"
+                        ? `Motiv mentenanță pentru ${room.name} (${slot.date}, ${slot.time}):`
+                        : `Maintenance reason for ${room.name} (${slot.date}, ${slot.time}):`,
+                    "Defecțiune echipament / Mentenanță tehnică"
+                );
+                if (reason === null) return;
+
+                const res = await fetch(`${API_URL}/rooms/${encodeURIComponent(room.id)}/maintenance`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${localStorage.getItem("token")}`
+                    },
+                    body: JSON.stringify({
+                        start_time: slot.startTime,
+                        end_time: slot.endTime,
+                        reason
+                    })
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    if (err.code === "SLOT_TAKEN") {
+                        throw new Error(
+                            currentLang === "ro"
+                                ? "Sala este deja rezervată sau în mentenanță în acest interval."
+                                : "This room is already booked or under maintenance in this time slot."
+                        );
+                    }
+                    throw new Error(err.message || "Eroare la salvarea mentenanței.");
+                }
+                seteazaStareCard(btn, bookBtn, "maintenance");
+                if (feedbackEl) {
+                    feedbackEl.dataset.state = "success";
+                    feedbackEl.textContent = currentLang === "ro"
+                        ? `🔧 Marcată în mentenanță: ${room.name} · ${slot.date} · ${slot.time}`
+                        : `🔧 Marked under maintenance: ${room.name} · ${slot.date} · ${slot.time}`;
+                }
+            } else {
+                const url = `${API_URL}/rooms/${encodeURIComponent(room.id)}/maintenance?start_time=${encodeURIComponent(slot.startTime)}&end_time=${encodeURIComponent(slot.endTime)}`;
+                const res = await fetch(url, {
+                    method: "DELETE",
+                    headers: { "Authorization": `Bearer ${localStorage.getItem("token")}` }
+                });
+                if (!res.ok) throw new Error("Nu s-a putut scoate din mentenanță.");
+                seteazaStareCard(btn, bookBtn, "free");
+                if (feedbackEl) {
+                    feedbackEl.dataset.state = "success";
+                    feedbackEl.textContent = currentLang === "ro"
+                        ? `✓ Scoasă din mentenanță: ${room.name} · ${slot.date} · ${slot.time}`
+                        : `✓ Removed from maintenance: ${room.name} · ${slot.date} · ${slot.time}`;
+                }
+            }
+
+            if (typeof actualizeazaCalendarEtaj === "function") {
+                await actualizeazaCalendarEtaj(etajSelectat);
+            }
+            await sincronizeazaCarduriMentenanta();
+        } catch (err) {
+            if (feedbackEl) {
+                feedbackEl.dataset.state = "error";
+                feedbackEl.textContent = err.message;
+            }
+            await sincronizeazaCarduriMentenanta();
+        } finally {
+            if (btn.dataset.isBooked !== "true") btn.disabled = false;
+        }
+    }
+
+    if (typeof afiseazaSali === "function") {
+        const origSali = afiseazaSali;
+        afiseazaSali = function (rooms) {
+            origSali(rooms);
+            const activeRooms = rooms.filter(r => r.active);
+            const cards = document.querySelectorAll(".labs-cards-grid .lab-detail-card");
+            cards.forEach((card, idx) => {
+                const room = activeRooms[idx];
+                if (!room) return;
+                const bookBtn = card.querySelector(".booking-button");
+                const feedback = card.querySelector(".booking-feedback");
+
+                if (esteStaff()) {
+                    const btnToggle = document.createElement("button");
+                    btnToggle.type = "button";
+                    btnToggle.className = "btn-card-action btn-maintenance-toggle";
+                    btnToggle.style.cssText = "margin-top:8px;background:#D97706;color:#fff;border:none;";
+                    seteazaStareCard(btnToggle, bookBtn, "free");
+                    btnToggle.addEventListener("click", () => comutaMentenantaInterval(room, btnToggle, bookBtn, feedback));
+                    card.insertBefore(btnToggle, feedback);
+                }
+            });
+            sincronizeazaCarduriMentenanta();
+        };
+        window.afiseazaSali = afiseazaSali;
+    }
+
+    for (const id of ["filter-date", "filter-time"]) {
+        document.getElementById(id)?.addEventListener("change", () => sincronizeazaCarduriMentenanta());
+    }
+
+    // Coloreaza in galben (Mentenanta) in calendar doar orele aflate in tabela `mentenanta`
+    if (typeof actualizeazaCalendarEtaj === "function") {
+        const origCal = actualizeazaCalendarEtaj;
+        actualizeazaCalendarEtaj = async function (numarEtaj = etajSelectat) {
+            await origCal.apply(this, [numarEtaj]);
+            if (typeof calendarViewMode !== "undefined" && calendarViewMode === "week") return;
+            const selectedDate = document.getElementById("filter-date")?.value || new Date().toISOString().slice(0, 10);
+            const token = localStorage.getItem("token");
+            if (!token) return;
+            const rows = document.querySelectorAll(".schedule-card .room-row");
+            const ore = [8, 9, 10, 11, 12, 13, 14, 15];
+
+            await Promise.all(Array.from(rows).map(async (row) => {
+                const roomId = row.querySelector(".room-info strong")?.textContent?.trim();
+                if (!roomId) return;
+                try {
+                    const res = await fetch(`${API_URL}/rooms/${encodeURIComponent(roomId)}/maintenance?date=${encodeURIComponent(selectedDate)}`, {
+                        headers: { "Authorization": `Bearer ${token}` }
+                    });
+                    if (!res.ok) return;
+                    const items = await res.json();
+                    if (!Array.isArray(items) || !items.length) return;
+                    const slots = row.querySelectorAll(".slot");
+                    ore.forEach((ora, idx) => {
+                        const sStart = new Date(dataOraBucuresti(selectedDate, `${String(ora).padStart(2, "0")}:00`)).getTime();
+                        const sEnd = new Date(dataOraBucuresti(selectedDate, `${String(ora + 1).padStart(2, "0")}:00`)).getTime();
+                        const hit = items.find(m => new Date(m.start_time).getTime() < sEnd && new Date(m.end_time).getTime() > sStart);
+                        if (hit && slots[idx]) {
+                            slots[idx].classList.remove("green", "blue", "gray");
+                            slots[idx].classList.add("yellow");
+                            slots[idx].textContent = "!";
+                            slots[idx].title = `🔧 ${hit.reason || (currentLang === "ro" ? "Mentenanță" : "Maintenance")}`;
+                        }
+                    });
+                } catch {}
+            }));
+        };
+        window.actualizeazaCalendarEtaj = actualizeazaCalendarEtaj;
+    }
+})();
