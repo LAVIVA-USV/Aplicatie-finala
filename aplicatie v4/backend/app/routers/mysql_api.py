@@ -202,6 +202,11 @@ def create_booking(request: Request, data: BookingCreate, user=Depends(identity)
         raise DomainError('IN_THE_PAST')
     if not selected['activa']:
         raise DomainError('INVALID_STATE')
+    if str(user['rol']).lower() == 'student':
+        is_weekend = start.weekday() >= 5 or end.weekday() >= 5
+        is_outside_hours = start.date() != end.date() or start.hour < 8 or end.hour > 16 or (end.hour == 16 and end.minute > 0)
+        if is_weekend or is_outside_hours:
+            raise DomainError('FORBIDDEN')
     if data.participants is not None:
         raise DomainError('VALIDATION_ERROR', {'field': 'participants', 'reason': 'Schema rezervari nu stochează numărul de participanți.'})
     if blocks(db, data.room_id, start, end):
