@@ -1773,13 +1773,18 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
                     card.insertBefore(btnToggle, feedback);
                 }
             });
-            sincronizeazaCarduriMentenanta();
+            Promise.resolve(sincronizeazaCarduriMentenanta()).then(() => {
+                if (typeof window.aplicaFiltruDoarDisponibile === "function") window.aplicaFiltruDoarDisponibile();
+            });
         };
         window.afiseazaSali = afiseazaSali;
     }
 
     for (const id of ["filter-date", "filter-time"]) {
-        document.getElementById(id)?.addEventListener("change", () => sincronizeazaCarduriMentenanta());
+        document.getElementById(id)?.addEventListener("change", async () => {
+            await sincronizeazaCarduriMentenanta();
+            if (typeof window.aplicaFiltruDoarDisponibile === "function") window.aplicaFiltruDoarDisponibile();
+        });
     }
 
     // Coloreaza in galben (Mentenanta) in calendar doar orele aflate in tabela `mentenanta`
@@ -2319,6 +2324,9 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
             chk.addEventListener("change", aplicaFiltruDoarDisponibile);
         }
         window.aplicaFiltruDoarDisponibile = aplicaFiltruDoarDisponibile;
+        document.getElementById("custom-apply-btn")?.addEventListener("click", () => {
+            setTimeout(aplicaFiltruDoarDisponibile, 350);
+        });
         setTimeout(aplicaFiltruDoarDisponibile, 250);
     });
 })();
