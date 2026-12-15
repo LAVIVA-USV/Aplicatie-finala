@@ -1903,6 +1903,9 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
     }
 
     function initProgramPersonalizat() {
+        const role = (localStorage.getItem("userRole") || "student").toLowerCase();
+        if (role === "student") return;
+
         const filterTags = document.querySelector(".filter-tags");
         const filterSelect = document.getElementById("filter-time");
         const mainDateInput = document.getElementById("filter-date");
