@@ -31,6 +31,7 @@ const translations = {
         auth_error_required: "Introdu adresa de email și parola.",
         auth_error_email: "Introdu o adresă de email validă.",
         auth_error_credentials: "Adresa de e-mail sau parola este incorectă.",
+        auth_error_role: "Rolul selectat nu corespunde acestui cont. Alege rolul corect și încearcă din nou.",
         auth_error_unavailable: "Autentificarea nu este disponibilă momentan. Încearcă din nou.",
         search_missing: "Te rugăm să selectezi data și intervalul orar.",
         auth_failed_title: "Autentificare eșuată",
@@ -132,6 +133,7 @@ const translations = {
         auth_error_required: "Enter your email address and password.",
         auth_error_email: "Enter a valid email address.",
         auth_error_credentials: "The email address or password is incorrect.",
+        auth_error_role: "The selected role does not match this account. Please choose the correct role and try again.",
         auth_error_unavailable: "Login is temporarily unavailable. Please try again.",
         search_missing: "Please select the date and time interval.",
         auth_failed_title: "Sign-in failed",
@@ -599,7 +601,12 @@ function afiseazaEroareAutentificare(key) {
     const feedback = document.getElementById("auth-feedback");
     const message = document.getElementById("auth-error");
     feedback.hidden = !key;
-    const invalid = key === "auth_error_credentials" || key === "auth_error_required" || key === "auth_error_email";
+    const invalid = key === "auth_error_credentials" || key === "auth_error_required" || key === "auth_error_email" || key === "auth_error_role";
+    const roleField = document.getElementById("user-role");
+    if (roleField) {
+        if (key === "auth_error_role") roleField.setAttribute("aria-invalid", "true");
+        else roleField.removeAttribute("aria-invalid");
+    }
     for (const id of ["auth-email", "auth-pass"]) {
         const field = document.getElementById(id);
         if (!field) continue;
@@ -642,10 +649,15 @@ async function gestioneazaAutentificarea() {
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({ email: email, password: pass })
+            body: JSON.stringify({ email: email, password: pass, role: rol })
         });
 
-        if ([400, 401, 403].includes(response.status)) {
+        if (response.status === 403) {
+            afiseazaEroareAutentificare("auth_error_role");
+            return;
+        }
+
+        if ([400, 401].includes(response.status)) {
             afiseazaEroareAutentificare("auth_error_credentials");
             return;
         }

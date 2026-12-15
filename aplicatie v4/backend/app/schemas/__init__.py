@@ -4,6 +4,7 @@ from pydantic import BaseModel, AwareDatetime, Field, EmailStr, ConfigDict, mode
 class Login(BaseModel):
     email: EmailStr
     password: str = Field(max_length=128)
+    role: str | None = Field(default=None, max_length=32)
 class PasswordChange(BaseModel):
     old_password: str = Field(max_length=128)
     new_password: str = Field(min_length=10,max_length=128)
