@@ -16,6 +16,7 @@ const translations = {
         booking_failed: "Rezervarea nu a putut fi salvată.",
         booking_connection: "Conexiunea s-a întrerupt. Rezervarea nu a putut fi verificată. Încearcă din nou același interval pentru a verifica dacă a fost salvată.",
         booking_confirmed: "Rezervare confirmată",
+        booking_awaiting: "Cerere trimisă — în așteptarea aprobării unui profesor",
         booking_error_SLOT_TAKEN: "Sala este ocupată sau în mentenanță în intervalul ales. Alege alt interval.",
         booking_error_USER_OVERLAP: "Ai deja o rezervare în acest interval.",
         booking_error_IN_THE_PAST: "Alege un interval care începe în viitor.",
@@ -118,6 +119,7 @@ const translations = {
         booking_failed: "Your booking could not be saved.",
         booking_connection: "The connection was interrupted and your booking could not be verified. Try the same time slot again to check whether it was saved.",
         booking_confirmed: "Booking confirmed",
+        booking_awaiting: "Request sent — awaiting professor approval",
         booking_error_SLOT_TAKEN: "This room is booked or under maintenance during that time. Choose another time slot.",
         booking_error_USER_OVERLAP: "You already have a booking during that time.",
         booking_error_IN_THE_PAST: "Choose a time slot that starts in the future.",
@@ -687,8 +689,8 @@ async function gestioneazaAutentificarea() {
  * Prelucrează cererea de acces trimisă către profesorul coordonator.
  */
 function cereAccesCoordonator() {
-    alert(currentLang === "ro" 
-        ? "Cererea de acces a fost trimisă cu succes către profesorul coordonator." 
+    notify.success(currentLang === "ro"
+        ? "Cererea de acces a fost trimisă cu succes către profesorul coordonator."
         : "Access request successfully sent to the coordinating professor.");
 }
 
@@ -844,7 +846,7 @@ async function gasesteRezervarea(roomId, slot) {
     if (!response.ok) return null;
     const bookings = await response.json();
     return bookings.find(booking => String(booking.room_id) === String(roomId)
-        && booking.database_status === 'confirmata'
+        && ['confirmata', 'in_asteptare'].includes(booking.database_status)
         && new Date(booking.start_time).getTime() === new Date(slot.startTime).getTime()
         && new Date(booking.end_time).getTime() === new Date(slot.endTime).getTime());
 }
@@ -896,10 +898,15 @@ async function rezervaLaborator(room, button, feedback) {
         button.dataset.bookedSlot = slot.key;
         button.dataset.unavailableSlot = slot.key;
         feedback.dataset.state = 'success';
-        feedback.textContent = `${translations[currentLang].booking_confirmed} #${booking.id} · ${room.name} · ${slot.date} · ${slot.time}`;
+        const asteptare = booking.database_status === 'in_asteptare' || booking.status === 'pending';
+        const titluRez = `${translations[currentLang][asteptare ? 'booking_awaiting' : 'booking_confirmed']} #${booking.id}`;
+        feedback.textContent = `${titluRez} · ${room.name} · ${slot.date} · ${slot.time}`;
+        if (asteptare) notify.warning(`${room.name}\n${slot.date} · ${slot.time}`, { title: titluRez, autoClose: 6000 });
+        else notify.success(`${room.name}\n${slot.date} · ${slot.time}`, { title: titluRez });
     } catch (error) {
         feedback.dataset.state = 'error';
-        feedback.textContent = error.message || translations[currentLang].booking_failed;
+        feedback.textContent = '';
+        notify.error(error.message || translations[currentLang].booking_failed);
     } finally {
         button.dataset.pending = 'false';
         actualizeazaButoaneRezervare();
