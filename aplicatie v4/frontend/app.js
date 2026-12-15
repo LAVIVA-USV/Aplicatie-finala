@@ -2250,3 +2250,76 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         initListaMentenanta();
     }
 })();
+
+
+// ============================================================================
+// Filtru real pentru checkbox-ul "#check-disponibil" (Doar sali disponibile)
+// ============================================================================
+(function () {
+    function aplicaFiltruDoarDisponibile() {
+        const chk = document.getElementById("check-disponibil");
+        const grid = document.querySelector(".labs-cards-grid");
+        if (!chk || !grid) return;
+
+        const doarLibere = chk.checked;
+        const cards = Array.from(grid.querySelectorAll(".lab-detail-card"));
+        const hiddenRooms = new Set();
+        let vizibile = 0;
+
+        cards.forEach(card => {
+            const bookBtn = card.querySelector(".booking-button");
+            const maintBtn = card.querySelector(".btn-maintenance-toggle");
+            const esteIndisponibila = Boolean(
+                (bookBtn && bookBtn.disabled && bookBtn.dataset.unavailableSlot) ||
+                (maintBtn && maintBtn.dataset.inMaintenance === "true") ||
+                card.querySelector(".maint-reason-badge")
+            );
+
+            const roomName = card.querySelector("h3")?.textContent?.trim();
+            if (doarLibere && esteIndisponibila) {
+                card.style.display = "none";
+                if (roomName) hiddenRooms.add(roomName);
+            } else {
+                card.style.display = "";
+                vizibile++;
+            }
+        });
+
+        let emptyNotice = document.getElementById("no-available-rooms-notice");
+        if (doarLibere && cards.length > 0 && vizibile === 0) {
+            if (!emptyNotice) {
+                emptyNotice = document.createElement("div");
+                emptyNotice.id = "no-available-rooms-notice";
+                emptyNotice.style.cssText = "grid-column:1/-1;padding:18px;border-radius:12px;border:1px dashed #94A3B8;text-align:center;font-size:14px;opacity:0.85;";
+                grid.appendChild(emptyNotice);
+            }
+            emptyNotice.textContent = currentLang === "ro"
+                ? "Nicio sală disponibilă pe acest etaj în intervalul selectat. Debifează «Doar săli disponibile» pentru a vedea și sălile ocupate sau în mentenanță."
+                : "No available rooms on this floor for the selected slot. Uncheck «Only available rooms» to also view occupied or maintenance rooms.";
+            emptyNotice.style.display = "block";
+        } else if (emptyNotice) {
+            emptyNotice.style.display = "none";
+        }
+
+        document.querySelectorAll(".schedule-table tbody tr, .schedule-row, [data-room-row]").forEach(row => {
+            const firstCell = row.querySelector("td strong, .room-name, td:first-child");
+            const rName = firstCell?.textContent?.trim().split(/\s+/)[0];
+            if (rName) {
+                row.style.display = (doarLibere && hiddenRooms.has(rName)) ? "none" : "";
+            }
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const chk = document.getElementById("check-disponibil");
+        if (chk) {
+            chk.addEventListener("change", aplicaFiltruDoarDisponibile);
+        }
+        const grid = document.querySelector(".labs-cards-grid");
+        if (grid) {
+            const obs = new MutationObserver(() => aplicaFiltruDoarDisponibile());
+            obs.observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "data-unavailable-slot", "data-in-maintenance"] });
+        }
+        setTimeout(aplicaFiltruDoarDisponibile, 200);
+    });
+})();
