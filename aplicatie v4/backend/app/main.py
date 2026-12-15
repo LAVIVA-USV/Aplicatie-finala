@@ -19,7 +19,7 @@ from app.limits import limiter
 @asynccontextmanager
 async def lifespan(app):
     jobs = None
-    if not uses_mysql and settings().scheduler_enabled:
+    if settings().scheduler_enabled:
         from app.jobs import scheduler
         jobs = scheduler()
         jobs.start()
