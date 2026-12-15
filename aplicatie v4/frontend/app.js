@@ -1483,12 +1483,18 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
             );
         }
         const [start, end] = time.split("-");
+        let endDate = date;
+        if (end <= start) {
+            const d = new Date(`${date}T12:00:00Z`);
+            d.setUTCDate(d.getUTCDate() + 1);
+            endDate = d.toISOString().slice(0, 10);
+        }
         return {
             date,
             time,
             key: `${date}|${time}`,
             startTime: dataOraBucuresti(date, start),
-            endTime: dataOraBucuresti(date, end),
+            endTime: dataOraBucuresti(endDate, end),
         };
     }
 
@@ -1570,8 +1576,14 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         }
 
         const [start, end] = time.split("-");
+        let endDate = date;
+        if (end <= start) {
+            const d = new Date(`${date}T12:00:00Z`);
+            d.setUTCDate(d.getUTCDate() + 1);
+            endDate = d.toISOString().slice(0, 10);
+        }
         const startIso = dataOraBucuresti(date, start);
-        const endIso = dataOraBucuresti(date, end);
+        const endIso = dataOraBucuresti(endDate, end);
         const sStart = new Date(startIso).getTime();
         const sEnd = new Date(endIso).getTime();
 
@@ -1590,8 +1602,22 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
                     })
                 ]);
                 const items = maintRes.ok ? await maintRes.json() : [];
-                const inMaint = Array.isArray(items) && items.some(m => new Date(m.start_time).getTime() < sEnd && new Date(m.end_time).getTime() > sStart);
-                if (inMaint) {
+                const hitMaint = Array.isArray(items) ? items.find(m => new Date(m.start_time).getTime() < sEnd && new Date(m.end_time).getTime() > sStart) : null;
+                let reasonBadge = card.querySelector(".maint-reason-badge");
+                if (hitMaint) {
+                    if (!reasonBadge) {
+                        reasonBadge = document.createElement("div");
+                        reasonBadge.className = "maint-reason-badge";
+                        reasonBadge.style.cssText = "margin:6px 0 10px 0;padding:6px 10px;border-radius:8px;background:rgba(217,119,6,0.12);color:#B45309;font-size:13px;font-weight:600;";
+                        const infoP = card.querySelector("p");
+                        if (infoP) infoP.insertAdjacentElement("afterend", reasonBadge);
+                        else card.insertBefore(reasonBadge, bookBtn);
+                    }
+                    reasonBadge.textContent = `🔧 ${hitMaint.reason || (currentLang === "ro" ? "Mentenanță tehnică" : "Technical maintenance")}`;
+                } else if (reasonBadge) {
+                    reasonBadge.remove();
+                }
+                if (hitMaint) {
                     seteazaStareCard(btn, bookBtn, "maintenance");
                     return;
                 }
@@ -1607,6 +1633,7 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         try {
             slot = intervalMentenantaSelectat();
         } catch (err) {
+            if (typeof notify !== "undefined") notify.error(err.message);
             if (feedbackEl) {
                 feedbackEl.dataset.state = "error";
                 feedbackEl.textContent = err.message;
@@ -1617,12 +1644,43 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         const esteDejaInMentenanta = btn.dataset.inMaintenance === "true";
         btn.disabled = true;
 
+        const cereMotivMentenantaModal = (mesaj, valoareImplicita) => new Promise((resolve) => {
+            const overlay = document.createElement("div");
+            overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.55);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;";
+            const dark = document.body.classList.contains("dark-mode");
+            const box = document.createElement("div");
+            box.style.cssText = `width:100%;max-width:440px;background:${dark ? "#1e293b" : "#ffffff"};color:${dark ? "#f8fafc" : "#0f172a"};border-radius:16px;padding:22px 24px;box-shadow:0 20px 45px rgba(0,0,0,0.28);border:1px solid ${dark ? "#334155" : "#e2e8f0"};font-family:inherit;`;
+            box.innerHTML = `
+                <h4 style="margin:0 0 8px 0;font-size:17px;font-weight:700;">🔧 ${currentLang === "ro" ? "Programare mentenanță" : "Schedule maintenance"}</h4>
+                <p style="margin:0 0 14px 0;font-size:14px;opacity:0.85;">${mesaj}</p>
+                <input id="ment-reason-input" type="text" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid ${dark ? "#475569" : "#cbd5e1"};background:${dark ? "#0f172a" : "#f8fafc"};color:inherit;font-size:14px;margin-bottom:16px;" />
+                <div style="display:flex;justify-content:flex-end;gap:10px;">
+                    <button type="button" id="ment-cancel-btn" style="padding:9px 16px;border-radius:10px;border:1px solid ${dark ? "#475569" : "#cbd5e1"};background:transparent;color:inherit;font-weight:600;cursor:pointer;">${currentLang === "ro" ? "Anulează" : "Cancel"}</button>
+                    <button type="button" id="ment-ok-btn" style="padding:9px 18px;border-radius:10px;border:none;background:#D97706;color:#ffffff;font-weight:600;cursor:pointer;">${currentLang === "ro" ? "Confirmă" : "Confirm"}</button>
+                </div>
+            `;
+            overlay.appendChild(box);
+            document.body.appendChild(overlay);
+            const inp = box.querySelector("#ment-reason-input");
+            inp.value = valoareImplicita;
+            inp.focus();
+            inp.select();
+            const close = (val) => { overlay.remove(); resolve(val); };
+            box.querySelector("#ment-cancel-btn").onclick = () => close(null);
+            box.querySelector("#ment-ok-btn").onclick = () => close(inp.value);
+            overlay.onclick = (e) => { if (e.target === overlay) close(null); };
+            inp.onkeydown = (e) => {
+                if (e.key === "Enter") close(inp.value);
+                if (e.key === "Escape") close(null);
+            };
+        });
+
         try {
             if (!esteDejaInMentenanta) {
-                const reason = window.prompt(
+                const reason = await cereMotivMentenantaModal(
                     currentLang === "ro"
-                        ? `Motiv mentenanță pentru ${room.name} (${slot.date}, ${slot.time}):`
-                        : `Maintenance reason for ${room.name} (${slot.date}, ${slot.time}):`,
+                        ? `Motiv mentenanță pentru <strong>${room.name}</strong> (${slot.date}, ${slot.time}):`
+                        : `Maintenance reason for <strong>${room.name}</strong> (${slot.date}, ${slot.time}):`,
                     "Defecțiune echipament / Mentenanță tehnică"
                 );
                 if (reason === null) return;
@@ -1651,11 +1709,13 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
                     throw new Error(err.message || "Eroare la salvarea mentenanței.");
                 }
                 seteazaStareCard(btn, bookBtn, "maintenance");
+                const msgMent = currentLang === "ro"
+                    ? `🔧 Marcată în mentenanță: ${room.name} · ${slot.date} · ${slot.time}`
+                    : `🔧 Marked under maintenance: ${room.name} · ${slot.date} · ${slot.time}`;
+                if (typeof notify !== "undefined") notify.warning(`${room.name} · ${slot.date} · ${slot.time}`, { title: currentLang === "ro" ? "Sală în mentenanță" : "Room under maintenance" });
                 if (feedbackEl) {
                     feedbackEl.dataset.state = "success";
-                    feedbackEl.textContent = currentLang === "ro"
-                        ? `🔧 Marcată în mentenanță: ${room.name} · ${slot.date} · ${slot.time}`
-                        : `🔧 Marked under maintenance: ${room.name} · ${slot.date} · ${slot.time}`;
+                    feedbackEl.textContent = msgMent;
                 }
             } else {
                 const url = `${API_URL}/rooms/${encodeURIComponent(room.id)}/maintenance?start_time=${encodeURIComponent(slot.startTime)}&end_time=${encodeURIComponent(slot.endTime)}`;
@@ -2044,5 +2104,126 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         document.addEventListener("DOMContentLoaded", initProgramPersonalizat);
     } else {
         initProgramPersonalizat();
+    }
+})();
+
+
+// ============================================================================
+// Panou "Sali in mentenanta" pentru profesori (vizualizare motive + eliminare)
+// ============================================================================
+(function () {
+    function formatIntervalRo(startIso, endIso) {
+        const s = new Date(startIso);
+        const e = new Date(endIso);
+        const locale = currentLang === "ro" ? "ro-RO" : "en-GB";
+        const dStr = s.toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric", timeZone: "Europe/Bucharest" });
+        const t1 = s.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Bucharest" });
+        const t2 = e.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Bucharest" });
+        return `${dStr} · ${t1} – ${t2}`;
+    }
+
+    function initListaMentenanta() {
+        const role = (localStorage.getItem("userRole") || "").toLowerCase();
+        if (!["profesor", "admin", "cadru_didactic"].includes(role)) return;
+
+        const filterTags = document.querySelector(".filter-tags");
+        if (!filterTags || document.getElementById("btn-maint-overview")) return;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "btn-maint-overview";
+        btn.className = "tag-link";
+        btn.style.cssText = "cursor:pointer; border:1px solid #D97706; background:transparent; color:#D97706; font-weight:500; border-radius:999px; padding:4px 12px;";
+        filterTags.appendChild(btn);
+
+        const panel = document.createElement("div");
+        panel.id = "maint-overview-panel";
+        panel.hidden = true;
+        panel.style.cssText = "margin-top:14px; padding:16px 18px; border:1px solid #F59E0B; border-radius:12px; background:var(--card-bg, rgba(217,119,6,0.04)); display:none; flex-direction:column; gap:10px;";
+        const customPanel = document.getElementById("custom-schedule-panel");
+        (customPanel || filterTags).insertAdjacentElement("afterend", panel);
+
+        function updateBtnLabel() {
+            const ro = currentLang === "ro";
+            btn.textContent = !panel.hidden
+                ? (ro ? "✕ Închide lista mentenanță" : "✕ Close maintenance list")
+                : (ro ? "🔧 Săli în mentenanță" : "🔧 Rooms under maintenance");
+        }
+
+        async function incarcaListaMentenanta() {
+            const ro = currentLang === "ro";
+            const token = localStorage.getItem("token");
+            panel.innerHTML = `<div style="font-size:14px;opacity:0.8;">${ro ? "Se încarcă sălile în mentenanță..." : "Loading rooms under maintenance..."}</div>`;
+            try {
+                const res = await fetch(`${API_URL}/maintenance`, {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                const items = res.ok ? await res.json() : [];
+                if (!items.length) {
+                    panel.innerHTML = `<div style="font-size:14px;font-weight:500;">${ro ? "✓ Nicio sală nu este marcată în mentenanță în acest moment." : "✓ No rooms are currently marked under maintenance."}</div>`;
+                    return;
+                }
+                panel.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <strong style="font-size:14px;">🔧 ${ro ? `Săli în mentenanță (${items.length})` : `Rooms under maintenance (${items.length})`}</strong>
+                    </div>
+                    <div id="maint-items-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+                `;
+                const listEl = panel.querySelector("#maint-items-list");
+                items.forEach(item => {
+                    const row = document.createElement("div");
+                    row.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color, #E2E8F0);background:var(--bg-primary, #ffffff);";
+                    row.innerHTML = `
+                        <div>
+                            <strong>${item.room_id}</strong> · <span style="font-size:13px;opacity:0.85;">${formatIntervalRo(item.start_time, item.end_time)}</span>
+                            <div style="font-size:13px;color:#B45309;font-weight:500;margin-top:2px;">${ro ? "Motiv" : "Reason"}: ${item.reason}</div>
+                        </div>
+                        <button type="button" class="btn-remove-maint-item" style="padding:7px 14px;border-radius:8px;border:none;background:#64748B;color:#ffffff;font-size:13px;font-weight:600;cursor:pointer;">
+                            ${ro ? "✓ Scoate din mentenanță" : "✓ End maintenance"}
+                        </button>
+                    `;
+                    row.querySelector(".btn-remove-maint-item").onclick = async (e) => {
+                        const b = e.currentTarget;
+                        b.disabled = true;
+                        try {
+                            const delUrl = `${API_URL}/rooms/${encodeURIComponent(item.room_id)}/maintenance?start_time=${encodeURIComponent(item.start_time)}&end_time=${encodeURIComponent(item.end_time)}`;
+                            const delRes = await fetch(delUrl, {
+                                method: "DELETE",
+                                headers: { "Authorization": `Bearer ${token}` }
+                            });
+                            if (!delRes.ok) throw new Error("Eroare la scoaterea din mentenanță.");
+                            if (typeof notify !== "undefined") notify.success(`${item.room_id}`, { title: ro ? "Scoasă din mentenanță" : "Removed from maintenance" });
+                            await incarcaListaMentenanta();
+                            if (typeof actualizeazaCalendarEtaj === "function") await actualizeazaCalendarEtaj(etajSelectat);
+                        } catch (err) {
+                            if (typeof notify !== "undefined") notify.error(err.message);
+                            b.disabled = false;
+                        }
+                    };
+                    listEl.appendChild(row);
+                });
+            } catch {
+                panel.innerHTML = `<div style="color:#DC2626;font-size:14px;">${ro ? "Nu s-a putut încărca lista de mentenanță." : "Could not load maintenance list."}</div>`;
+            }
+        }
+
+        btn.addEventListener("click", async () => {
+            const open = panel.hidden;
+            panel.hidden = !open;
+            panel.style.display = open ? "flex" : "none";
+            updateBtnLabel();
+            if (open) await incarcaListaMentenanta();
+        });
+
+        window.reincarcaListaMentenanta = () => { if (!panel.hidden) incarcaListaMentenanta(); };
+        document.getElementById("lang-ro")?.addEventListener("click", () => setTimeout(() => { updateBtnLabel(); if (!panel.hidden) incarcaListaMentenanta(); }, 0));
+        document.getElementById("lang-en")?.addEventListener("click", () => setTimeout(() => { updateBtnLabel(); if (!panel.hidden) incarcaListaMentenanta(); }, 0));
+        updateBtnLabel();
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initListaMentenanta);
+    } else {
+        initListaMentenanta();
     }
 })();
