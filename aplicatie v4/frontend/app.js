@@ -2171,12 +2171,35 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
                 `;
                 const listEl = panel.querySelector("#maint-items-list");
                 items.forEach(item => {
+                    if (!document.getElementById("maint-overview-dark-css")) {
+                        const st = document.createElement("style");
+                        st.id = "maint-overview-dark-css";
+                        st.textContent = `
+                            #maint-overview-panel .maint-item-row {
+                                display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+                                gap: 10px; padding: 10px 14px; border-radius: 10px;
+                                border: 1px solid #E2E8F0; background: #FFFFFF; color: #0F172A;
+                            }
+                            #maint-overview-panel .maint-item-row .maint-item-reason {
+                                font-size: 13px; color: #B45309; font-weight: 500; margin-top: 2px;
+                            }
+                            body.dark-mode #maint-overview-panel .maint-item-row,
+                            [data-theme="dark"] #maint-overview-panel .maint-item-row {
+                                border-color: #334155; background: #0F172A; color: #F1F5F9;
+                            }
+                            body.dark-mode #maint-overview-panel .maint-item-row .maint-item-reason,
+                            [data-theme="dark"] #maint-overview-panel .maint-item-row .maint-item-reason {
+                                color: #FBBF24;
+                            }
+                        `;
+                        document.head.appendChild(st);
+                    }
                     const row = document.createElement("div");
-                    row.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color, #E2E8F0);background:var(--bg-primary, #ffffff);";
+                    row.className = "maint-item-row";
                     row.innerHTML = `
                         <div>
                             <strong>${item.room_id}</strong> · <span style="font-size:13px;opacity:0.85;">${formatIntervalRo(item.start_time, item.end_time)}</span>
-                            <div style="font-size:13px;color:#B45309;font-weight:500;margin-top:2px;">${ro ? "Motiv" : "Reason"}: ${item.reason}</div>
+                            <div class="maint-item-reason">${ro ? "Motiv" : "Reason"}: ${item.reason}</div>
                         </div>
                         <button type="button" class="btn-remove-maint-item" style="padding:7px 14px;border-radius:8px;border:none;background:#64748B;color:#ffffff;font-size:13px;font-weight:600;cursor:pointer;">
                             ${ro ? "✓ Scoate din mentenanță" : "✓ End maintenance"}
