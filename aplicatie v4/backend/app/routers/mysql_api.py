@@ -297,6 +297,26 @@ class MaintenanceSlotCreate(BaseModel):
     reason: str | None = Field(default=None, max_length=255)
 
 
+@router.get('/maintenance')
+def list_all_maintenance(user=Depends(identity), db=Depends(get_db, scope='function')):
+    rows = db.execute(text('''
+        SELECT id, sala_nume, start_at, end_at, motiv
+        FROM mentenanta
+        WHERE end_at >= NOW()
+        ORDER BY start_at ASC
+    ''')).mappings().all()
+    return [
+        {
+            'id': r['id'],
+            'room_id': r['sala_nume'],
+            'start_time': aware(r['start_at']),
+            'end_time': aware(r['end_at']),
+            'reason': r['motiv'] or 'Mentenanță tehnică',
+        }
+        for r in rows
+    ]
+
+
 @router.get('/rooms/{name}/maintenance')
 def list_room_maintenance(name: str, date: date, user=Depends(identity), db=Depends(get_db, scope='function')):
     room(db, name)
