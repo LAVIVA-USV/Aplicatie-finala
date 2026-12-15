@@ -26,10 +26,20 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: mysql+pymysql://${MYSQL_USER:-rezervari}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-rezervare_laboratoare}?charset=utf8mb4
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: laboratoare@usv.ro
     depends_on:
       db:
         condition: service_healthy
     ports: ["127.0.0.1:8000:8000"]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
 
 volumes:
   mysql_data:

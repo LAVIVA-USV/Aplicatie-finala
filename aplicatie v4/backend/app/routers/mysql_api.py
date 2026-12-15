@@ -1,3 +1,4 @@
+from app.notifications import notifier
 """API adapter for the existing rezervare_laboratoare MySQL schema."""
 from datetime import date, datetime, time, timedelta, timezone
 import hashlib
@@ -189,6 +190,13 @@ def booking_out(row):
     }
 
 
+
+def trimite_notificare_email(destinatari: list[str], subiect: str, continut: str):
+    try:
+        notifier.send([d for d in destinatari if d], subiect, continut)
+    except Exception:
+        pass
+
 @router.post('/bookings', status_code=201)
 @limiter.limit('20/minute')
 def create_booking(request: Request, data: BookingCreate, user=Depends(identity), db=Depends(get_db, scope='function')):
@@ -217,6 +225,19 @@ def create_booking(request: Request, data: BookingCreate, user=Depends(identity)
     initial_status = 'in_asteptare' if (user['rol'] == 'student' and is_restricted_room(data.room_id)) else 'confirmata'
     result = db.execute(text("INSERT INTO rezervari (sala_nume, utilizator_id, start_at, end_at, status) VALUES (:name, :user, :start, :end, :status)"), {'name': data.room_id, 'user': user['id'], 'start': start, 'end': end, 'status': initial_status})
     row = db.execute(text('SELECT * FROM rezervari WHERE id = :id'), {'id': result.lastrowid}).mappings().one()
+    interval_txt = f"{row['start_at']} - {row['end_at']}"
+    if initial_status == 'confirmata':
+        trimite_notificare_email(
+            [user.get('email')],
+            f"[USV Corp C] Rezervare confirmată – {data.room_id}",
+            f"Bună, {user.get('nume', 'utilizator')},\n\nRezervarea ta pentru laboratorul {data.room_id} în intervalul {interval_txt} a fost confirmată.\n\nEchipa Rezervări Laboratoare Corp C - USV"
+        )
+    else:
+        trimite_notificare_email(
+            [user.get('email')],
+            f"[USV Corp C] Cerere de rezervare în așteptare – {data.room_id}",
+            f"Bună, {user.get('nume', 'utilizator')},\n\nCererea ta pentru laboratorul {data.room_id} în intervalul {interval_txt} a fost înregistrată și așteaptă aprobarea unui cadru didactic.\n\nEchipa Rezervări Laboratoare Corp C - USV"
+        )
     return booking_out(row)
 
 
@@ -248,6 +269,11 @@ def cancel(id: int, user=Depends(identity), db=Depends(get_db, scope='function')
     row = own_booking(db, id, user)
     if row['status'] != 'anulata':
         db.execute(text("UPDATE rezervari SET status = 'anulata' WHERE id = :id"), {'id': id})
+        trimite_notificare_email(
+            [user.get('email')],
+            f"[USV Corp C] Rezervare anulată – {row['sala_nume']}",
+            f"Bună, {user.get('nume', 'utilizator')},\n\nRezervarea ta pentru laboratorul {row['sala_nume']} ({row['start_at']} - {row['end_at']}) a fost anulată.\n\nEchipa Rezervări Laboratoare Corp C - USV"
+        )
     return booking_out({**row, 'status': 'anulata'})
 
 
@@ -275,6 +301,13 @@ def approve_booking(id: int, user=Depends(identity), db=Depends(get_db, scope='f
     if row['status'] != 'in_asteptare':
         raise DomainError('INVALID_STATE')
     db.execute(text("UPDATE rezervari SET status = 'confirmata' WHERE id = :id"), {'id': id})
+    solicitant = db.execute(text('SELECT nume, email FROM utilizatori WHERE id = :uid'), {'uid': row['utilizator_id']}).mappings().first()
+    if solicitant:
+        trimite_notificare_email(
+            [solicitant['email']],
+            f"[USV Corp C] Rezervare aprobată – {row['sala_nume']}",
+            f"Bună, {solicitant['nume']},\n\nCererea ta pentru laboratorul {row['sala_nume']} ({row['start_at']} - {row['end_at']}) a fost aprobată de către {user.get('nume', 'coordonator')}.\n\nEchipa Rezervări Laboratoare Corp C - USV"
+        )
     return booking_out({**row, 'status': 'confirmata'})
 
 
@@ -288,6 +321,13 @@ def reject_booking(id: int, user=Depends(identity), db=Depends(get_db, scope='fu
     if row['status'] != 'in_asteptare':
         raise DomainError('INVALID_STATE')
     db.execute(text("UPDATE rezervari SET status = 'respinsa' WHERE id = :id"), {'id': id})
+    solicitant = db.execute(text('SELECT nume, email FROM utilizatori WHERE id = :uid'), {'uid': row['utilizator_id']}).mappings().first()
+    if solicitant:
+        trimite_notificare_email(
+            [solicitant['email']],
+            f"[USV Corp C] Cerere de rezervare respinsă – {row['sala_nume']}",
+            f"Bună, {solicitant['nume']},\n\nCererea ta pentru laboratorul {row['sala_nume']} ({row['start_at']} - {row['end_at']}) a fost respinsă.\n\nEchipa Rezervări Laboratoare Corp C - USV"
+        )
     return booking_out({**row, 'status': 'respinsa'})
 
 
