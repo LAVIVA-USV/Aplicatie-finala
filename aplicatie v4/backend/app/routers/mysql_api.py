@@ -60,6 +60,13 @@ def login(request: Request, data: Login, db=Depends(get_db, scope='function')):
     valid = verify_password(data.password, user['parola_hash'] if user else None)
     if not user or not valid or not allowed_role(db, email, user['rol']):
         raise DomainError('INVALID_CREDENTIALS')
+    if data.role:
+        selected = data.role.strip().lower()
+        actual = str(user['rol']).strip().lower()
+        selected_is_prof = selected in ('profesor', 'cadru_didactic')
+        actual_is_prof = actual in ('profesor', 'cadru_didactic')
+        if selected_is_prof != actual_is_prof:
+            raise DomainError('FORBIDDEN', {'reason': 'ROLE_MISMATCH', 'expected_role': actual})
     return {'access_token': token(user), 'token_type': 'bearer', 'must_change_password': False, 'user': public_user(user)}
 
 
