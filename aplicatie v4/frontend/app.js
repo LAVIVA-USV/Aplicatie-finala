@@ -1555,6 +1555,9 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
                     button.textContent = translations[currentLang].btn_book;
                 }
             });
+            if (typeof window.aplicaFiltruDoarDisponibile === "function") {
+                window.aplicaFiltruDoarDisponibile();
+            }
         };
         window.actualizeazaButoaneRezervare = actualizeazaButoaneRezervare;
     }
@@ -2315,11 +2318,7 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
         if (chk) {
             chk.addEventListener("change", aplicaFiltruDoarDisponibile);
         }
-        const grid = document.querySelector(".labs-cards-grid");
-        if (grid) {
-            const obs = new MutationObserver(() => aplicaFiltruDoarDisponibile());
-            obs.observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "data-unavailable-slot", "data-in-maintenance"] });
-        }
-        setTimeout(aplicaFiltruDoarDisponibile, 200);
+        window.aplicaFiltruDoarDisponibile = aplicaFiltruDoarDisponibile;
+        setTimeout(aplicaFiltruDoarDisponibile, 250);
     });
 })();
