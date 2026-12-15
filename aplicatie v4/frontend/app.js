@@ -814,7 +814,13 @@ function intervalRezervareSelectat() {
     if (!date || !time) throw new Error(translations[currentLang].booking_missing);
     const [start, end] = time.split('-');
     const startTime = dataOraBucuresti(date, start);
-    const endTime = dataOraBucuresti(date, end);
+    let endDate = date;
+    if (end <= start) {
+        const d = new Date(`${date}T12:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + 1);
+        endDate = d.toISOString().slice(0, 10);
+    }
+    const endTime = dataOraBucuresti(endDate, end);
     if (new Date(startTime) <= new Date()) throw new Error(translations[currentLang].booking_past);
     return { date, time, key: `${date}|${time}`, startTime, endTime };
 }
@@ -1857,5 +1863,183 @@ document.addEventListener('DOMContentLoaded', () => { if (typeof initSwitchZiSap
 
     for (const id of ["filter-date", "filter-time"]) {
         document.getElementById(id)?.addEventListener("change", () => recalculeazaSaliLibereFooter());
+    }
+})();
+
+
+// ============================================================================
+// LAVIVA-74: Modul separat "Program personalizat" (noapte, weekend, durata libera)
+// ============================================================================
+(function () {
+    function esteWeekend(dateStr) {
+        if (!dateStr) return false;
+        const day = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
+        return day === 0 || day === 6;
+    }
+
+    function esteNoapte(startStr, endStr) {
+        if (!startStr || !endStr) return false;
+        const sH = parseInt(startStr.split(":")[0], 10);
+        const eH = parseInt(endStr.split(":")[0], 10);
+        return sH >= 20 || sH < 6 || eH > 20 || eH <= 6 || endStr <= startStr;
+    }
+
+    function calculeazaDurataMinute(startStr, endStr) {
+        if (!startStr || !endStr) return 0;
+        const [sH, sM] = startStr.split(":").map(Number);
+        const [eH, eM] = endStr.split(":").map(Number);
+        let diff = (eH * 60 + eM) - (sH * 60 + sM);
+        if (diff <= 0) diff += 24 * 60;
+        return diff;
+    }
+
+    function formateazaDurata(mins) {
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (currentLang === "ro") {
+            return m ? `${h} ore ${m} min` : `${h} ${h === 1 ? "oră" : "ore"}`;
+        }
+        return m ? `${h}h ${m}m` : `${h} ${h === 1 ? "hour" : "hours"}`;
+    }
+
+    function initProgramPersonalizat() {
+        const filterTags = document.querySelector(".filter-tags");
+        const filterSelect = document.getElementById("filter-time");
+        const mainDateInput = document.getElementById("filter-date");
+        if (!filterTags || !filterSelect || !mainDateInput || document.getElementById("btn-custom-schedule")) return;
+
+        // 1. Buton toggle in bara de tag-uri de sub filtre
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.id = "btn-custom-schedule";
+        toggleBtn.className = "tag-link";
+        toggleBtn.style.cssText = "cursor:pointer; border:1px solid var(--primary-blue, #2563EB); background:transparent; color:var(--primary-blue, #2563EB); font-weight:500; border-radius:999px; padding:4px 12px;";
+        filterTags.appendChild(toggleBtn);
+
+        // 2. Panou dedicat "Program personalizat"
+        const panel = document.createElement("div");
+        panel.id = "custom-schedule-panel";
+        panel.hidden = true;
+        panel.style.cssText = "margin-top:14px; padding:16px 18px; border:1px solid var(--border-color, #CBD5E1); border-radius:12px; background:var(--card-bg, rgba(37,99,235,0.04)); display:none; flex-wrap:wrap; gap:14px; align-items:flex-end;";
+        panel.innerHTML = `
+            <div style="flex:1 1 100%; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <strong id="cs-title" style="font-size:14px;"></strong>
+                <span id="cs-badge" style="font-size:12px; font-weight:600; color:#2563EB;"></span>
+            </div>
+            <div class="filter-group" style="min-width:160px; margin:0;">
+                <label id="cs-lbl-date" for="cs-date"></label>
+                <input type="date" id="cs-date" class="filter-input-real">
+            </div>
+            <div class="filter-group" style="min-width:130px; margin:0;">
+                <label id="cs-lbl-start" for="cs-start"></label>
+                <input type="time" id="cs-start" class="filter-input-real" value="20:00">
+            </div>
+            <div class="filter-group" style="min-width:130px; margin:0;">
+                <label id="cs-lbl-end" for="cs-end"></label>
+                <input type="time" id="cs-end" class="filter-input-real" value="23:00">
+            </div>
+            <button type="button" id="cs-apply-btn" class="btn-search" style="padding:10px 18px; height:42px;"></button>
+        `;
+        filterTags.insertAdjacentElement("afterend", panel);
+
+        const csDate = panel.querySelector("#cs-date");
+        const csStart = panel.querySelector("#cs-start");
+        const csEnd = panel.querySelector("#cs-end");
+        const csBadge = panel.querySelector("#cs-badge");
+        const csApply = panel.querySelector("#cs-apply-btn");
+
+        function actualizeazaTexte() {
+            const ro = currentLang === "ro";
+            const deschis = !panel.hidden;
+            toggleBtn.textContent = deschis
+                ? (ro ? "✕ Închide program personalizat" : "✕ Close custom schedule")
+                : (ro ? "🕒 Program personalizat (noapte / weekend)" : "🕒 Custom schedule (night / weekend)");
+            panel.querySelector("#cs-title").textContent = ro
+                ? "Program personalizat — alege orice dată (inclusiv weekend) și orice interval orar"
+                : "Custom schedule — choose any date (including weekend) and any time range";
+            panel.querySelector("#cs-lbl-date").textContent = ro ? "Data (Luni – Duminică)" : "Date (Mon – Sun)";
+            panel.querySelector("#cs-lbl-start").textContent = ro ? "Ora început" : "Start time";
+            panel.querySelector("#cs-lbl-end").textContent = ro ? "Ora sfârșit" : "End time";
+            csApply.textContent = ro ? "Aplică intervalul" : "Apply interval";
+            actualizeazaBadge();
+        }
+
+        function actualizeazaBadge() {
+            const ro = currentLang === "ro";
+            const d = csDate.value;
+            const s = csStart.value;
+            const e = csEnd.value;
+            if (!s || !e) {
+                csBadge.textContent = "";
+                return;
+            }
+            const mins = calculeazaDurataMinute(s, e);
+            const tags = [formateazaDurata(mins)];
+            if (esteWeekend(d)) tags.push("Weekend");
+            if (esteNoapte(s, e)) tags.push(ro ? "Slot de noapte" : "Night slot");
+            if (e <= s) tags.push(ro ? "+1 zi (peste miezul nopții)" : "+1 day (overnight)");
+            csBadge.textContent = tags.join(" · ");
+        }
+
+        function aplicaInFiltre(deschideRezultate = false) {
+            const d = csDate.value;
+            const s = csStart.value;
+            const e = csEnd.value;
+            if (!d || !s || !e) return;
+
+            mainDateInput.value = d;
+            mainDateInput.dispatchEvent(new Event("change"));
+
+            const val = `${s}-${e}`;
+            let opt = filterSelect.querySelector('option[data-custom="1"]');
+            if (!opt) {
+                opt = document.createElement("option");
+                opt.dataset.custom = "1";
+                filterSelect.appendChild(opt);
+            }
+            opt.value = val;
+            opt.textContent = `${s} – ${e}${e <= s ? " (+1)" : ""}`;
+            filterSelect.value = val;
+            filterSelect.dispatchEvent(new Event("change"));
+            actualizeazaBadge();
+
+            if (deschideRezultate && typeof cautaLaboratoare === "function") {
+                cautaLaboratoare();
+            }
+        }
+
+        toggleBtn.addEventListener("click", () => {
+            const seDeschide = panel.hidden;
+            panel.hidden = !seDeschide;
+            panel.style.display = seDeschide ? "flex" : "none";
+            if (seDeschide) {
+                csDate.value = mainDateInput.value || new Date().toISOString().slice(0, 10);
+                aplicaInFiltre(false);
+            } else {
+                const opt = filterSelect.querySelector('option[data-custom="1"]');
+                if (opt) opt.remove();
+                filterSelect.value = "";
+                filterSelect.dispatchEvent(new Event("change"));
+            }
+            actualizeazaTexte();
+        });
+
+        [csDate, csStart, csEnd].forEach(el => {
+            el.addEventListener("change", () => aplicaInFiltre(false));
+            el.addEventListener("input", () => actualizeazaBadge());
+        });
+
+        csApply.addEventListener("click", () => aplicaInFiltre(true));
+
+        document.getElementById("lang-ro")?.addEventListener("click", () => setTimeout(actualizeazaTexte, 0));
+        document.getElementById("lang-en")?.addEventListener("click", () => setTimeout(actualizeazaTexte, 0));
+
+        actualizeazaTexte();
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initProgramPersonalizat);
+    } else {
+        initProgramPersonalizat();
     }
 })();
