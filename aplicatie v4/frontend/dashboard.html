@@ -52,11 +52,61 @@
         .pill-ocupat { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
         .pill-mentenanta { background: rgba(217, 119, 6, 0.16); color: #d97706; }
         @media print {
+        body, body.dark-mode, [data-theme="dark"] body,
+        .dash-header-card, body.dark-mode .dash-header-card,
+        .dash-kpi-card, body.dark-mode .dash-kpi-card,
+        .dash-floor-card, body.dark-mode .dash-floor-card {
+            background: #ffffff !important;
+            color: #0f172a !important;
+        }
             .navbar, .dash-controls, #dash-refresh-btn, #dash-export-excel-btn, #dash-export-pdf-btn { display: none !important; }
             .dash-container { padding-top: 10px !important; margin: 0 !important; max-width: 100% !important; }
             .dash-header-card, .dash-floor-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
             body { background: #ffffff !important; color: #0f172a !important; }
         }
+            body.dark-mode, [data-theme="dark"] body {
+            background: #0f172a !important;
+            color: #f1f5f9 !important;
+        }
+        body.dark-mode .dash-header-card,
+        body.dark-mode .dash-floor-card,
+        [data-theme="dark"] .dash-header-card,
+        [data-theme="dark"] .dash-floor-card {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+            color: #f1f5f9 !important;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35) !important;
+        }
+        body.dark-mode .dash-controls,
+        body.dark-mode .dash-kpi-card,
+        [data-theme="dark"] .dash-controls,
+        [data-theme="dark"] .dash-kpi-card {
+            background: #0f172a !important;
+            border-color: #334155 !important;
+            color: #f1f5f9 !important;
+        }
+        body.dark-mode .dash-controls input,
+        [data-theme="dark"] .dash-controls input {
+            background: #1e293b !important;
+            border-color: #475569 !important;
+            color: #f8fafc !important;
+            color-scheme: dark;
+        }
+        body.dark-mode .dash-btn-secondary,
+        [data-theme="dark"] .dash-btn-secondary {
+            background: #1e293b !important;
+            border-color: #475569 !important;
+            color: #f8fafc !important;
+        }
+        body.dark-mode .dash-btn-secondary:hover,
+        [data-theme="dark"] .dash-btn-secondary:hover {
+            background: #334155 !important;
+        }
+        body.dark-mode .dash-progress-track,
+        [data-theme="dark"] .dash-progress-track {
+            background: #334155 !important;
+        }
+
     </style>
 </head>
 <body>
