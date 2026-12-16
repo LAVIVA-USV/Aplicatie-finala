@@ -37,7 +37,7 @@
             <a href="#" class="active" data-i18n="nav_labs">Laboratoare</a>
             <a href="#availability" data-i18n="nav_avail">Disponibilitate</a>
             <a href="#" id="nav-archive-link">Rezervările mele</a>
-            <a href="dashboard.html" id="nav-dashboard-link">Grad ocupare</a>
+            <a href="dashboard.html" id="nav-dashboard-link" data-i18n="nav_occupancy">Grad ocupare</a>
         </nav>
         <div class="nav-actions">
             <div class="lang-selector" style="cursor: pointer;">
@@ -294,6 +294,41 @@
     <script src="ui.js"></script>
     <script src="app.js?v=3"></script>
     <script src="archive.js?v=5"></script>
+
+<script>
+(function() {
+    function isEnglishActive() {
+        const navText = document.querySelector('nav, header')?.innerText || '';
+        if (navText.includes('Laboratories') || navText.includes('My Bookings')) return true;
+        if (navText.includes('Laboratoare') || navText.includes('Rezervările mele')) return false;
+        const stored = Object.values(localStorage).join(' ').toLowerCase();
+        return stored.includes('"en"') || localStorage.getItem('lang') === 'en' || localStorage.getItem('language') === 'en';
+    }
+
+    function syncOccupancyNavLang() {
+        const link = document.querySelector('a[href*="dashboard.html"]');
+        if (!link) return;
+        const targetText = isEnglishActive() ? 'Occupancy' : 'Grad ocupare';
+        if (link.textContent.trim() !== targetText) {
+            link.textContent = targetText;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        syncOccupancyNavLang();
+        const header = document.querySelector('header, nav') || document.body;
+        new MutationObserver(syncOccupancyNavLang).observe(header, { childList: true, subtree: true, characterData: true });
+    });
+
+    document.addEventListener('click', (e) => {
+        const txt = e.target?.textContent?.trim();
+        if (txt === 'EN' || txt === 'RO') {
+            setTimeout(syncOccupancyNavLang, 20);
+            setTimeout(syncOccupancyNavLang, 150);
+        }
+    });
+})();
+</script>
 </body>
 </html>
 
