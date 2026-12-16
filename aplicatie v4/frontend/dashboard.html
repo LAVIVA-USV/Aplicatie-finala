@@ -1,0 +1,115 @@
+﻿<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grad ocupare săli pe etaje – Corp C USV</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .dash-container { max-width: 1200px; margin: 90px auto 60px; padding: 0 20px; }
+        .dash-header-card {
+            background: var(--card-bg, #ffffff);
+            border: 1px solid var(--border-color, #e2e8f0);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+            margin-bottom: 20px;
+        }
+        .dash-top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+        .dash-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2563eb; }
+        .dash-title { margin: 4px 0; font-size: 26px; font-weight: 800; }
+        .dash-subtitle { margin: 0; font-size: 13px; opacity: 0.78; }
+        .dash-controls {
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+            margin-bottom: 20px; padding: 14px; border-radius: 12px;
+            background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border-color, #e2e8f0);
+        }
+        .dash-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
+        .dash-field input {
+            padding: 8px 12px; border-radius: 8px;
+            border: 1px solid var(--border-color, #cbd5e1);
+            background: var(--card-bg, #ffffff); color: inherit; font-size: 13px;
+        }
+        .dash-btn { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 9px 16px; font-weight: 600; font-size: 13px; cursor: pointer; }
+        .dash-btn:hover { background: #1d4ed8; }
+        .dash-btn-secondary {
+            background: transparent; color: inherit; border: 1px solid var(--border-color, #cbd5e1);
+            border-radius: 10px; padding: 9px 14px; font-weight: 600; font-size: 13px;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .dash-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+        .dash-kpi-card { background: rgba(148, 163, 184, 0.07); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 16px; }
+        .dash-kpi-value { font-size: 28px; font-weight: 800; margin: 6px 0 4px; }
+        .dash-floors-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 16px; }
+        .dash-floor-card {
+            background: var(--card-bg, #ffffff); border: 1px solid var(--border-color, #e2e8f0);
+            border-radius: 16px; padding: 18px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+        .dash-progress-track { width: 100%; height: 10px; background: rgba(148, 163, 184, 0.25); border-radius: 999px; overflow: hidden; margin: 10px 0 14px; }
+        .dash-progress-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+        .dash-room-pill { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 999px; margin: 3px 4px 0 0; font-weight: 600; }
+        .pill-disponibil { background: rgba(22, 163, 74, 0.14); color: #16a34a; }
+        .pill-ocupat { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
+        .pill-mentenanta { background: rgba(217, 119, 6, 0.16); color: #d97706; }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="brand">
+            <div class="usv-logo">USV</div>
+            <div class="brand-text">
+                <strong>Rezervări laboratoare</strong>
+                <span>CORP C / SUCEAVA</span>
+            </div>
+        </div>
+        <nav class="nav-links">
+            <a href="index.html">Laboratoare</a>
+            <a href="index.html#availability">Disponibilitate</a>
+            <a href="dashboard.html" class="active">Grad ocupare</a>
+        </nav>
+        <div class="nav-actions">
+            <button id="theme-toggle-btn" class="theme-toggle" style="border:none; cursor:pointer; background: transparent; font-size: 16px;" title="Comută zi/noapte">🌙</button>
+            <a href="index.html" class="dash-btn-secondary">← Înapoi la săli</a>
+        </div>
+    </header>
+
+    <main class="dash-container">
+        <section class="dash-header-card">
+            <div class="dash-top-row">
+                <div>
+                    <span class="dash-badge">MODUL RAPORTARE · ADMINISTRARE CORP C</span>
+                    <h1 class="dash-title">Dashboard grad de ocupare pe etaje</h1>
+                    <p id="dash-window-label" class="dash-subtitle">Se încarcă datele în timp real...</p>
+                </div>
+                <button id="dash-refresh-btn" type="button" class="dash-btn">↻ Actualizează</button>
+            </div>
+
+            <div class="dash-controls">
+                <div class="dash-field">
+                    <label for="dash-date">Data analizată</label>
+                    <input type="date" id="dash-date">
+                </div>
+                <div class="dash-field">
+                    <label for="dash-start">Ora început (opțional)</label>
+                    <input type="time" id="dash-start">
+                </div>
+                <div class="dash-field">
+                    <label for="dash-end">Ora sfârșit (opțional)</label>
+                    <input type="time" id="dash-end">
+                </div>
+                <button id="dash-filter-btn" type="button" class="dash-btn">Aplică filtru</button>
+                <button id="dash-now-btn" type="button" class="dash-btn-secondary">Acum (în timp real)</button>
+            </div>
+
+            <div id="dash-kpis" class="dash-kpis"></div>
+        </section>
+
+        <section id="dash-floors" class="dash-floors-grid"></section>
+    </main>
+
+    <script src="dashboard.js?v=3"></script>
+</body>
+</html>
+
+
+
