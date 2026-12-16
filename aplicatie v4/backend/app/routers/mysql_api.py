@@ -441,3 +441,128 @@ def ensure_corp_c_rooms(db):
             INSERT IGNORE INTO sali (nume, cladire, capacitate, activa)
             VALUES (:nume, :cladire, :capacitate, :activa)
         '''), {'nume': nume, 'cladire': cladire, 'capacitate': capacitate, 'activa': activa})
+
+
+def detect_floor(room_name: str) -> str:
+    digits = "".join(ch for ch in str(room_name) if ch.isdigit())
+    if not digits:
+        return "Altele"
+    return {"0": "Parter", "1": "Etaj 1", "2": "Etaj 2", "3": "Etaj 3", "4": "Etaj 4"}.get(digits[0], f"Etaj {digits[0]}")
+
+
+@router.get('/admin/occupancy')
+def admin_occupancy(
+    date: str | None = None,
+    start_time: AwareDatetime | None = None,
+    end_time: AwareDatetime | None = None,
+    user=Depends(identity),
+    db=Depends(get_db, scope='function'),
+):
+    if str(user['rol']).lower() not in ('profesor', 'admin', 'cadru_didactic'):
+        raise DomainError('FORBIDDEN')
+
+    now_local = datetime.now(ZoneInfo('Europe/Bucharest')).replace(tzinfo=None)
+    target_date = now_local.date()
+    if date:
+        try:
+            target_date = datetime.strptime(date[:10], '%Y-%m-%d').date()
+        except ValueError:
+            pass
+
+    if start_time and end_time and end_time > start_time:
+        win_start = local_time(start_time)
+        win_end = local_time(end_time)
+        target_date = win_start.date()
+    elif date:
+        win_start = datetime.combine(target_date, datetime.min.time()).replace(hour=8, minute=0)
+        win_end = datetime.combine(target_date, datetime.min.time()).replace(hour=16, minute=0)
+    else:
+        win_start = now_local
+        win_end = now_local + timedelta(minutes=30)
+
+    day_start = datetime.combine(target_date, datetime.min.time()).replace(hour=8, minute=0)
+    day_end = datetime.combine(target_date, datetime.min.time()).replace(hour=16, minute=0)
+
+    rooms_rows = db.execute(text('SELECT nume, capacitate, activa FROM sali ORDER BY nume')).mappings().all()
+    active_bookings = db.execute(text(
+        "SELECT r.sala_nume, r.start_at, r.end_at, r.status, u.nume AS user_name "
+        "FROM rezervari r JOIN utilizatori u ON u.id = r.utilizator_id "
+        "WHERE r.status IN ('confirmata', 'in_asteptare') AND r.start_at < :w_end AND r.end_at > :w_start"
+    ), {'w_start': win_start, 'w_end': win_end}).mappings().all()
+    active_maint = db.execute(text(
+        "SELECT sala_nume FROM mentenanta WHERE start_at < :w_end AND end_at > :w_start"
+    ), {'w_start': win_start, 'w_end': win_end}).mappings().all()
+    day_bookings = db.execute(text(
+        "SELECT sala_nume, start_at, end_at, status FROM rezervari "
+        "WHERE status IN ('confirmata', 'in_asteptare') AND start_at < :d_end AND end_at > :d_start"
+    ), {'d_start': day_start, 'd_end': day_end}).mappings().all()
+    pending_count = db.execute(text("SELECT COUNT(*) FROM rezervari WHERE status = 'in_asteptare'")).scalar() or 0
+
+    booked_now_map = {}
+    for b in active_bookings:
+        booked_now_map.setdefault(b['sala_nume'], []).append({
+            'user': b['user_name'],
+            'status': b['status'],
+            'interval': f"{b['start_at'].strftime('%H:%M')}-{b['end_at'].strftime('%H:%M')}",
+        })
+    maint_now_set = {m['sala_nume'] for m in active_maint}
+
+    day_minutes_by_room = {}
+    for b in day_bookings:
+        if b['status'] != 'confirmata':
+            continue
+        s_clip = max(b['start_at'], day_start)
+        e_clip = min(b['end_at'], day_end)
+        if e_clip > s_clip:
+            day_minutes_by_room[b['sala_nume']] = day_minutes_by_room.get(b['sala_nume'], 0.0) + (e_clip - s_clip).total_seconds() / 60.0
+
+    floor_order = ['Parter', 'Etaj 1', 'Etaj 2', 'Etaj 3', 'Etaj 4']
+    floors_data = {f: {'floor': f, 'total_rooms': 0, 'occupied_now': 0, 'maintenance_now': 0, 'available_now': 0, 'total_seats': 0, 'day_booked_minutes': 0.0, 'rooms': []} for f in floor_order}
+
+    for r in rooms_rows:
+        fl = detect_floor(r['nume'])
+        entry = floors_data.setdefault(fl, {'floor': fl, 'total_rooms': 0, 'occupied_now': 0, 'maintenance_now': 0, 'available_now': 0, 'total_seats': 0, 'day_booked_minutes': 0.0, 'rooms': []})
+        entry['total_rooms'] += 1
+        entry['total_seats'] += int(r['capacitate'] or 0)
+        entry['day_booked_minutes'] += day_minutes_by_room.get(r['nume'], 0.0)
+
+        if (not r['activa']) or (r['nume'] in maint_now_set):
+            entry['maintenance_now'] += 1
+            state = 'mentenanta'
+        elif r['nume'] in booked_now_map:
+            entry['occupied_now'] += 1
+            state = 'ocupat'
+        else:
+            entry['available_now'] += 1
+            state = 'disponibil'
+
+        entry['rooms'].append({'name': r['nume'], 'capacity': r['capacitate'], 'state': state, 'bookings': booked_now_map.get(r['nume'], [])})
+
+    floors_list = []
+    tot_rooms = tot_occ = tot_maint = tot_avail = 0
+    for fl in floor_order + [k for k in floors_data if k not in floor_order]:
+        item = floors_data[fl]
+        tr = item['total_rooms']
+        item['occupancy_percent'] = round(((item['occupied_now'] + item['maintenance_now']) / tr) * 100) if tr else 0
+        day_cap_mins = tr * 8 * 60
+        item['daily_utilization_percent'] = min(100, round((item['day_booked_minutes'] / day_cap_mins) * 100)) if day_cap_mins else 0
+        del item['day_booked_minutes']
+        floors_list.append(item)
+        tot_rooms += tr
+        tot_occ += item['occupied_now']
+        tot_maint += item['maintenance_now']
+        tot_avail += item['available_now']
+
+    return {
+        'window': {'start': win_start.strftime('%Y-%m-%d %H:%M'), 'end': win_end.strftime('%Y-%m-%d %H:%M'), 'date': target_date.isoformat()},
+        'summary': {
+            'total_rooms': tot_rooms,
+            'occupied_now': tot_occ,
+            'maintenance_now': tot_maint,
+            'available_now': tot_avail,
+            'occupancy_percent': round(((tot_occ + tot_maint) / tot_rooms) * 100) if tot_rooms else 0,
+            'day_bookings_count': sum(1 for b in day_bookings if b['status'] == 'confirmata'),
+            'pending_requests_count': int(pending_count),
+        },
+        'floors': floors_list,
+    }
