@@ -51,6 +51,12 @@
         .pill-disponibil { background: rgba(22, 163, 74, 0.14); color: #16a34a; }
         .pill-ocupat { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
         .pill-mentenanta { background: rgba(217, 119, 6, 0.16); color: #d97706; }
+        @media print {
+            .navbar, .dash-controls, #dash-refresh-btn, #dash-export-excel-btn, #dash-export-pdf-btn { display: none !important; }
+            .dash-container { padding-top: 10px !important; margin: 0 !important; max-width: 100% !important; }
+            .dash-header-card, .dash-floor-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+            body { background: #ffffff !important; color: #0f172a !important; }
+        }
     </style>
 </head>
 <body>
@@ -81,7 +87,11 @@
                     <h1 class="dash-title">Dashboard grad de ocupare pe etaje</h1>
                     <p id="dash-window-label" class="dash-subtitle">Se încarcă datele în timp real...</p>
                 </div>
-                <button id="dash-refresh-btn" type="button" class="dash-btn">↻ Actualizează</button>
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <button id="dash-export-excel-btn" type="button" class="dash-btn-secondary" title="Descarcă raportul în Excel">📊 Export Excel</button>
+                    <button id="dash-export-pdf-btn" type="button" class="dash-btn-secondary" title="Exportă raportul în format PDF">📄 Export PDF</button>
+                    <button id="dash-refresh-btn" type="button" class="dash-btn">↻ Actualizează</button>
+                </div>
             </div>
 
             <div class="dash-controls">
@@ -107,7 +117,7 @@
         <section id="dash-floors" class="dash-floors-grid"></section>
     </main>
 
-    <script src="dashboard.js?v=3"></script>
+    <script src="dashboard.js?v=5"></script>
 </body>
 </html>
 

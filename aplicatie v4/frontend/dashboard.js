@@ -30,6 +30,7 @@
     if (dateInput) dateInput.value = localToday;
 
     let isRealtimeMode = true;
+    let lastOccupancyData = null;
 
     async function loadOccupancy() {
         const params = new URLSearchParams();
@@ -55,6 +56,7 @@
         if (!res.ok) return;
 
         const data = await res.json();
+        lastOccupancyData = data;
         const winLabel = document.getElementById('dash-window-label');
         if (winLabel && data.window) {
             const modeTag = isRealtimeMode ? 'Timp real' : 'Filtru selectat';
@@ -140,6 +142,66 @@
         if (endInput) endInput.value = '';
         loadOccupancy();
     });
+
+
+    function exportDashboardExcel() {
+        if (!lastOccupancyData) return;
+        const win = lastOccupancyData.window || {};
+        const s = lastOccupancyData.summary || {};
+        const floors = lastOccupancyData.floors || [];
+
+        const rows = [
+            ['RAPORT GRAD DE OCUPARE LABORATOARE - CORP C (USV SUCEAVA)'],
+            ['Interval analizat', `${win.start || ''} -> ${win.end || ''}`],
+            ['Grad ocupare global (%)', `${s.occupancy_percent ?? 0}%`],
+            ['Total sali', s.total_rooms ?? 0],
+            ['Sali disponibile', s.available_now ?? 0],
+            ['Sali ocupate', s.occupied_now ?? 0],
+            ['Sali in mentenanta', s.maintenance_now ?? 0],
+            ['Rezervari confirmate in zi', s.day_bookings_count ?? 0],
+            [],
+            ['Etaj', 'Sala', 'Capacitate (locuri)', 'Stare interval', 'Grad ocupare etaj (%)', 'Utilizare zilnica 08-16 (%)', 'Detalii rezervari']
+        ];
+
+        floors.forEach(fl => {
+            (fl.rooms || []).forEach(r => {
+                const stateLabel = r.state === 'mentenanta' ? 'Mentenanta'
+                                 : r.state === 'ocupat' ? 'Ocupat'
+                                 : 'Disponibil';
+                const bookingsInfo = (r.bookings || []).map(b => `${b.interval} (${b.user})`).join(' | ') || '-';
+                rows.push([
+                    fl.floor,
+                    r.name,
+                    r.capacity ?? 0,
+                    stateLabel,
+                    `${fl.occupancy_percent ?? 0}%`,
+                    `${fl.daily_utilization_percent ?? 0}%`,
+                    bookingsInfo
+                ]);
+            });
+        });
+
+        const csvContent = '\uFEFF' + rows.map(row =>
+            row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';')
+        ).join('\r\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const dateTag = (win.date || new Date().toISOString().slice(0, 10));
+        link.href = URL.createObjectURL(blob);
+        link.download = `Raport_Ocupare_CorpC_${dateTag}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function exportDashboardPDF() {
+        if (!lastOccupancyData) return;
+        window.print();
+    }
+
+    document.getElementById('dash-export-excel-btn')?.addEventListener('click', exportDashboardExcel);
+    document.getElementById('dash-export-pdf-btn')?.addEventListener('click', exportDashboardPDF);
 
     loadOccupancy();
 })();
