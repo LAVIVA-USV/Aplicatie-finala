@@ -14,6 +14,13 @@
         }
     </script>
     <link rel="stylesheet" href="style.css">
+<style>
+#print-archive-sheet { display: none; }
+@media print {
+    body.printing-archive > *:not(#print-archive-sheet) { display: none !important; }
+    body.printing-archive #print-archive-sheet { display: block !important; }
+}
+</style>
 </head>
 <body>
 
@@ -286,7 +293,7 @@
 
     <script src="ui.js"></script>
     <script src="app.js?v=3"></script>
-    <script src="archive.js"></script>
+    <script src="archive.js?v=5"></script>
 </body>
 </html>
 

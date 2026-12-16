@@ -529,3 +529,143 @@ document.addEventListener("DOMContentLoaded", () => {
     const themeBtn = document.getElementById("theme-toggle-btn");
     if (themeBtn) themeBtn.addEventListener("click", () => setTimeout(syncArchiveTheme, 0));
 });
+
+// --- LAVIVA-56: Export Orar Rezervari in Excel (CSV UTF-8) si PDF ---
+function getArchiveDialogRoot() {
+    const heading = Array.from(document.querySelectorAll('h1, h2, h3')).find(
+        el => el.textContent && el.textContent.trim().includes('Arhiva rezervărilor')
+    );
+    if (!heading) return null;
+
+    // Urcam pe parinti pana gasim containerul care contine atat titlul, cat si lista cu sali
+    let cur = heading.parentElement;
+    while (cur && cur !== document.body) {
+        if (/Sala\s+[A-Za-z0-9]+/i.test(cur.textContent) || cur.querySelectorAll('button').length >= 6) {
+            return cur;
+        }
+        cur = cur.parentElement;
+    }
+    return heading.parentElement;
+}
+
+function getArchiveItemsData() {
+    const root = getArchiveDialogRoot() || document.body;
+    const rawCards = Array.from(root.querySelectorAll('div')).filter(
+        el => /Sala\s+[A-Za-z0-9]+/i.test(el.textContent)
+           && /\d{2}:\d{2}/.test(el.textContent)
+           && el.innerText.trim().length < 260
+    );
+    const leafCards = rawCards.filter(el => !rawCards.some(other => other !== el && el.contains(other)));
+
+    const seen = new Set();
+    const results = [];
+    leafCards.forEach(card => {
+        const lines = card.innerText.split('\n').map(s => s.trim()).filter(Boolean);
+        const firstLine = lines[0] || '';
+        const roomMatch = firstLine.match(/(Sala\s+[A-Za-z0-9]+)/i);
+        const sala = roomMatch ? roomMatch[1] : firstLine;
+        const status = firstLine.replace(sala, '').trim() || (lines[1] || '-');
+        const interval = lines.find(l => /\d{2}:\d{2}/.test(l)) || lines[lines.length - 1] || '-';
+        const key = `${sala}|${status}|${interval}`;
+        if (!seen.has(key)) {
+            seen.add(key);
+            results.push({ sala, status, interval });
+        }
+    });
+    return results;
+}
+
+function injectScheduleExportButtons() {
+    if (document.getElementById('arch-export-bar')) return;
+
+    const root = getArchiveDialogRoot();
+    if (!root) return;
+
+    const allTab = Array.from(root.querySelectorAll('button')).find(b => b.textContent.trim() === 'Toate');
+    if (!allTab) return;
+
+    // Urcam la randul care contine toate tab-urile (Toate, Active/Viitoare etc.)
+    const tabsRow = allTab.parentElement;
+    if (!tabsRow || !tabsRow.parentElement) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'arch-export-bar';
+    bar.style.cssText = 'display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; width:100%; padding: 10px 60px 6px 0;';
+    bar.innerHTML = `
+        <button type="button" id="arch-export-excel" style="padding:7px 13px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:600; font-size:13px; cursor:pointer;">📊 Export orar Excel</button>
+        <button type="button" id="arch-export-pdf" style="padding:7px 13px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:600; font-size:13px; cursor:pointer;">📄 Export orar PDF</button>
+    `;
+
+    // Le inseram IN INTERIORUL modalului, imediat sub randul de tab-uri (sub "In asteptare" / "Trecute")
+    tabsRow.insertAdjacentElement('afterend', bar);
+
+    document.getElementById('arch-export-excel')?.addEventListener('click', () => {
+        const items = getArchiveItemsData();
+        const rows = [
+            ['ORAR REZERVARI LABORATOARE - CORP C (USV SUCEAVA)'],
+            ['Data generare', new Date().toLocaleString('ro-RO')],
+            [],
+            ['Nr.', 'Sala', 'Status', 'Interval orar']
+        ];
+
+        if (items.length === 0) {
+            rows.push(['-', '-', '-', 'Nu exista rezervari afisate']);
+        } else {
+            items.forEach((it, idx) => rows.push([idx + 1, it.sala, it.status, it.interval]));
+        }
+
+        const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Orar_Rezervari_CorpC_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    });
+
+    document.getElementById('arch-export-pdf')?.addEventListener('click', () => {
+        const items = getArchiveItemsData();
+        let sheet = document.getElementById('print-archive-sheet');
+        if (!sheet) {
+            sheet = document.createElement('div');
+            sheet.id = 'print-archive-sheet';
+            document.body.appendChild(sheet);
+        }
+
+        const rowsHtml = items.length
+            ? items.map((it, i) => `
+                <tr>
+                    <td style="padding:8px 10px;border:1px solid #cbd5e1;">${i + 1}</td>
+                    <td style="padding:8px 10px;border:1px solid #cbd5e1;font-weight:700;">${it.sala}</td>
+                    <td style="padding:8px 10px;border:1px solid #cbd5e1;">${it.status}</td>
+                    <td style="padding:8px 10px;border:1px solid #cbd5e1;">${it.interval}</td>
+                </tr>`).join('')
+            : '<tr><td colspan="4" style="padding:10px;border:1px solid #cbd5e1;">Nu există rezervări afișate.</td></tr>';
+
+        sheet.innerHTML = `
+            <div style="font-family:system-ui,sans-serif;color:#0f172a;padding:20px;">
+                <div style="font-size:11px;font-weight:700;color:#2563eb;text-transform:uppercase;">UNIVERSITATEA „ȘTEFAN CEL MARE” DIN SUCEAVA · CORP C</div>
+                <h1 style="margin:4px 0 6px;font-size:22px;">Orar și arhivă rezervări laboratoare</h1>
+                <p style="margin:0 0 16px;font-size:12px;color:#475569;">Generat la: ${new Date().toLocaleString('ro-RO')} · Total înregistrări: ${items.length}</p>
+                <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                    <thead>
+                        <tr style="background:#f1f5f9;text-align:left;">
+                            <th style="padding:8px 10px;border:1px solid #cbd5e1;width:50px;">Nr.</th>
+                            <th style="padding:8px 10px;border:1px solid #cbd5e1;">Sală</th>
+                            <th style="padding:8px 10px;border:1px solid #cbd5e1;">Status</th>
+                            <th style="padding:8px 10px;border:1px solid #cbd5e1;">Interval orar</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+            </div>
+        `;
+
+        document.body.classList.add('printing-archive');
+        window.print();
+        setTimeout(() => document.body.classList.remove('printing-archive'), 500);
+    });
+}
+
+setInterval(injectScheduleExportButtons, 500);
